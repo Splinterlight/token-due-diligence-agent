@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Due-Diligence Agent</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b;
+          --line:#e2e8f0; --blue:#2563eb; --green:#059669; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  header h1 { font-size:28px; margin:0 0 4px; }
+  header p { color:var(--muted); margin:0 0 24px; }
+  form { display:flex; gap:8px; margin-bottom:8px; }
+  input[type=text] { flex:1; padding:12px 14px; font-size:16px;
+    border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { padding:12px 20px; font-size:16px; background:var(--blue);
+    color:#fff; border:0; border-radius:8px; cursor:pointer; }
+  button:hover { background:#1d4ed8; }
+  .hint { color:var(--muted); font-size:13px; margin:0 0 24px; }
+  .hint code { background:#eef2f7; padding:1px 5px; border-radius:4px; }
+  .error { background:#fef2f2; border:1px solid #fecaca; color:#991b1b;
+    padding:12px 14px; border-radius:8px; margin-bottom:24px; }
+  .memo { background:var(--card); border:1px solid var(--line);
+    border-radius:12px; padding:28px 32px; }
+  .memo h1 { font-size:24px; margin:0 0 8px; }
+  .memo h2 { font-size:19px; margin:28px 0 10px;
+    padding-top:20px; border-top:1px solid var(--line); }
+  .memo h3 { font-size:16px; margin:20px 0 8px; }
+  .memo p { line-height:1.6; }
+  .memo .meta { color:var(--muted); font-size:13px; }
+  .memo table { width:100%; border-collapse:collapse; margin:8px 0 16px;
+    font-size:14px; }
+  .memo th, .memo td { text-align:left; padding:8px 10px;
+    border-bottom:1px solid var(--line); }
+  .memo th { color:var(--muted); font-weight:600; }
+  .memo code { background:#eef2f7; padding:1px 5px; border-radius:4px;
+    font-size:13px; word-break:break-all; }
+  .memo a { color:var(--blue); }
+  .memo ul { line-height:1.7; }
+  footer { margin-top:28px; color:var(--muted); font-size:13px;
+    text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Token Due-Diligence Agent</h1>
+    <p>Enter a Solana token ticker or mint address. Every figure in the memo
+    links back to the CoinGecko page it came from.</p>
+  </header>
+  <form action="/memo" method="get">
+    <input type="text" name="q" placeholder="BONK, JUP, or a mint address…"
+           value="{{ query }}" autofocus>
+    <button type="submit">Generate memo</button>
+  </form>
+  <p class="hint">Try: <code>BONK</code> · <code>JUP</code> ·
+  <code>RAY</code> · or a mint address such as
+  <code>DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263</code></p>
+  {% if error %}
+  <div class="error">{{ error }}</div>
+  {% endif %}
+  {% if memo_html %}
+  <div class="memo">
+    {{ memo_html | safe }}
+  </div>
+  {% endif %}
+  <footer>Data by CoinGecko API · Mint authority read directly from Solana
+  mainnet RPC · Research, not investment advice.</footer>
+</div>
+</body>
+</html>

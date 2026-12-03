@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+
+# raster screenshots are kept locally; the repo ships SVG wrappers
+screenshots/*.png
+screenshots/*.jpg
