@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,6 +28,12 @@
   .memo svg { max-width:100%; height:auto; display:block; }
   .memo .trust { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534;
     padding:10px 14px; border-radius:8px; font-size:14px; }
+  .memo .plain { background:#eff6ff; border:1px solid #bfdbfe;
+    padding:12px 16px; border-radius:8px; }
+  .memo .plain p { margin:0; }
+  .tile p.plain { color:#0f172a; margin-top:6px; }
+  select { padding:12px 10px; font-size:16px;
+    border:1px solid var(--line); border-radius:8px; background:#fff; }
   .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
     gap:10px; margin:8px 0 16px; }
   .tile { border:1px solid var(--line); border-radius:10px; padding:12px 14px;
@@ -78,14 +84,17 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Token Due-Diligence Agent</h1>
-    <p>Enter a Solana token ticker or mint address. Every figure in the memo
-    links back to the CoinGecko page it came from.</p>
+    <h1>{{ ui.ui_title }}</h1>
+    <p>{{ ui.ui_subtitle }}</p>
   </header>
   <form action="/memo" method="get" id="memo-form">
-    <input type="text" name="q" placeholder="BONK, JUP, or a mint address…"
+    <input type="text" name="q" placeholder="{{ ui.ui_placeholder }}"
            value="{{ query }}" autofocus required>
-    <button type="submit" id="memo-btn">Generate memo</button>
+    <select name="lang" aria-label="{{ ui.ui_lang }}">
+      <option value="en" {% if lang == "en" %}selected{% endif %}>English</option>
+      <option value="zh" {% if lang == "zh" %}selected{% endif %}>中文</option>
+    </select>
+    <button type="submit" id="memo-btn">{{ ui.ui_button }}</button>
   </form>
   <script>
     // A memo takes a few seconds (live API calls): say so instead of
@@ -93,10 +102,10 @@
     document.getElementById("memo-form").addEventListener("submit", function () {
       var btn = document.getElementById("memo-btn");
       btn.disabled = true;
-      btn.textContent = "Generating…";
+      btn.textContent = "{{ ui.ui_generating }}";
     });
   </script>
-  <p class="hint">Try: <code>BONK</code> · <code>JUP</code> ·
+  <p class="hint">{{ ui.ui_try }} <code>BONK</code> · <code>JUP</code> ·
   <code>RAY</code> · or a mint address such as
   <code>DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263</code></p>
   {% if error %}
@@ -104,9 +113,9 @@
   {% endif %}
   {% if memo_html %}
   <div class="share">
-    <span>Share this memo:</span>
+    <span>{{ ui.ui_share }}</span>
     <code id="share-url"></code>
-    <button type="button" id="copy-btn">Copy link</button>
+    <button type="button" id="copy-btn">{{ ui.ui_copy }}</button>
   </div>
   <div class="memo">
     {{ memo_html | safe }}
@@ -120,8 +129,8 @@
       var btn = document.getElementById("copy-btn");
       btn.addEventListener("click", function () {
         function done(ok) {
-          btn.textContent = ok ? "Copied!" : "Copy failed";
-          setTimeout(function () { btn.textContent = "Copy link"; }, 2000);
+          btn.textContent = ok ? "{{ ui.ui_copied }}" : "{{ ui.ui_copy_failed }}";
+          setTimeout(function () { btn.textContent = "{{ ui.ui_copy }}"; }, 2000);
         }
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(url).then(function () { done(true); },
@@ -140,8 +149,7 @@
     })();
   </script>
   {% endif %}
-  <footer>Data by CoinGecko API · Mint authority read directly from Solana
-  mainnet RPC · Research, not investment advice.</footer>
+  <footer>{{ ui.ui_footer }}</footer>
 </div>
 </body>
 </html>

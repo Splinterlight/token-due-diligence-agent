@@ -1,64 +1,68 @@
 # Due-Diligence Memo: Solana (SOL)
 
-Mint: `So11111111111111111111111111111111111111112` (Wrapped SOL (wSOL) — SOL has no SPL mint of its own)  ·  Generated: 2026-12-03 13:54 UTC
+Mint: `So11111111111111111111111111111111111111112` (Wrapped SOL (wSOL) — SOL has no SPL mint of its own)  ·  Generated: 2026-12-03 14:08 UTC
 CoinGecko: [Solana](https://www.coingecko.com/en/coins/solana)  ·  GeckoTerminal: [token page](https://www.geckoterminal.com/solana/tokens/So11111111111111111111111111111111111111112)
 
-**Risk rating: High** — Top 10 holders control 60.4% of supply — the single biggest risk here. Solana (SOL) trades at $65.3000 with a market cap of $38.72B. Native token: there is no SPL mint to audit — the onchain figures below are for Wrapped SOL (wSOL), the SPL representation of SOL. Both mint and freeze authority are revoked on-chain. 30-day change: -29.77%.
+**Risk rating: High** — Top 10 holders control 60.4% of supply — the single biggest risk here. Solana (SOL) trades at $66.1500 with a market cap of $39.22B. Native token: there is no SPL mint to audit — the onchain figures below are for Wrapped SOL (wSOL), the SPL representation of SOL. Both mint and freeze authority are revoked on-chain. 30-day change: -28.98%.
 
 Trust: Mint ✓ revoked · Freeze ✓ revoked · Top 10 60.4%
+
+## In plain words
+
+The two big safety switches are both off: nobody can print new coins, and nobody can freeze your coins. The 10 biggest wallets hold 60.4% of all coins — if a few of them sell at once, the price can crash.
 
 ## Verdict
 
 | Check | Status | Note |
 |---|---|---|
-| Mint authority | Pass | Revoked on-chain |
-| Freeze authority | Pass | Revoked on-chain |
-| Top 10 holders | Fail | 60.4% of supply (4,352,051 holders) |
-| Honeypot | Pass | Not flagged |
-| Liquidity | Pass | Deepest pool $2.05B |
-| GT score | Pass | GT score 90/100 |
+| Mint authority | Pass | Revoked on-chain — The money printer is off — no new coins can be printed. |
+| Freeze authority | Pass | Revoked on-chain — Nobody can freeze your coins. |
+| Top 10 holders | Fail | 60.4% of supply (4,352,063 holders) — A few big wallets hold most of the coins — they can move the price a lot. |
+| Honeypot | Pass | Not flagged — No trap found — you can sell what you buy. |
+| Liquidity | Pass | Deepest pool $2.09B — There's plenty of money in the trading pools — buying and selling is easy. |
+| GT score | Pass | GT score 90/100 — An independent score rates this token as normal. |
 
 ## 1. Price & market
 
 | Metric | Value |
 |---|---|
-| Price (USD) | [$65.3000](https://www.coingecko.com/en/coins/solana) |
-| Market cap | [$38.72B](https://www.coingecko.com/en/coins/solana) |
-| Fully diluted valuation | $41.70B |
-| 24h volume | $5.85B |
-| 24h change | -9.79% |
-| 7d change | -7.90% |
-| 30d change | -29.77% |
+| Price (USD) | [$66.1500](https://www.coingecko.com/en/coins/solana) |
+| Market cap | [$39.22B](https://www.coingecko.com/en/coins/solana) |
+| Fully diluted valuation | $42.25B |
+| 24h volume | $6.36B |
+| 24h change | -8.34% |
+| 7d change | -7.04% |
+| 30d change | -28.98% |
 | 30d range | $63.2047 – $96.7814 |
-| Circulating supply | 592,946,190 |
-| Total supply | 638,650,195 |
+| Circulating supply | 592,946,204 |
+| Total supply | 638,650,196 |
 | Max supply | n/a |
 
 ## 2. Liquidity
 
 | Pool | Reserve (USD) | 24h volume |
 |---|---|---|
-| [MONERO / SOL](https://www.geckoterminal.com/solana/pools/8cMgHPCdGTUxRgxtbBWss47dVK7Qeqi6F6Y4sPmDkatZ) | $2.05B | $2.18M |
-| [SOL / USDC](https://www.geckoterminal.com/solana/pools/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE) | $16.67M | $140.49M |
-| [XRP / SOL](https://www.geckoterminal.com/solana/pools/9wMeqFAU2S3ac9qkzgfiVcw2T6d8NsEhpwQWkpwmqh9b) | $711.41M | $997.64K |
-| [ABR / SOL](https://www.geckoterminal.com/solana/pools/5ogNiNC1Qv7cDojsGgJnPUBGDfyW1g8n177FGjpi1UQb) | $2.89B | $189.13K |
-| [MONERO / SOL](https://www.geckoterminal.com/solana/pools/uuWsyu7hG5dxzjtMNeh9U3SCsh2uDLEnprh59DQxwmm) | $2.05B | $253.81K |
+| [MONERO / SOL](https://www.geckoterminal.com/solana/pools/8cMgHPCdGTUxRgxtbBWss47dVK7Qeqi6F6Y4sPmDkatZ) | $2.09B | $2.24M |
+| [SOL / USDC](https://www.geckoterminal.com/solana/pools/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE) | $16.82M | $143.34M |
+| [XRP / SOL](https://www.geckoterminal.com/solana/pools/9wMeqFAU2S3ac9qkzgfiVcw2T6d8NsEhpwQWkpwmqh9b) | $737.04M | $1.05M |
+| [MONERO / SOL](https://www.geckoterminal.com/solana/pools/uuWsyu7hG5dxzjtMNeh9U3SCsh2uDLEnprh59DQxwmm) | $2.09B | $253.79K |
+| [BUFFETT / SOL](https://www.geckoterminal.com/solana/pools/J6rGND9Jqm8EnaLfrTAQwTqHVfPK8vjM7bPq3EE2gqAF) | $159.64M | $2.29M |
 
-Top 5 pools hold $7.72B in reserves ([pools](https://www.geckoterminal.com/solana/tokens/So11111111111111111111111111111111111111112)).
+Top 5 pools hold $5.10B in reserves ([pools](https://www.geckoterminal.com/solana/tokens/So11111111111111111111111111111111111111112)).
 A rough constant-product estimate: selling $10,000 on the deepest pool moves its price by about 0.00%.
 
 ## 3. Holders
 
-Total holders: **4,352,051** ([token page](https://www.geckoterminal.com/solana/tokens/So11111111111111111111111111111111111111112))
+Total holders: **4,352,063** ([token page](https://www.geckoterminal.com/solana/tokens/So11111111111111111111111111111111111111112))
 Top 10 holders: **60.4%** of supply.
 
 | Rank | Holder | Share | Value (USD) |
 |---|---|---|---|
-| 1 | `5Q544f...pge4j1` | 30.20% | $265.28M |
-| 2 | `AVzP2G...NWQK49` | 8.53% | $74.94M |
-| 3 | `7s1da8...h4or2Z` | 4.08% | $35.81M |
-| 4 | `GpMZbS...TvxFbL` | 3.61% | $31.68M |
-| 5 | `GugU1t...rnMD2m` | 3.31% | $29.09M |
+| 1 | `5Q544f...pge4j1` | 30.19% | $278.08M |
+| 2 | `AVzP2G...NWQK49` | 8.56% | $78.85M |
+| 3 | `7s1da8...h4or2Z` | 4.08% | $37.58M |
+| 4 | `GpMZbS...TvxFbL` | 3.61% | $33.23M |
+| 5 | `GugU1t...rnMD2m` | 3.31% | $30.51M |
 
 Concentration alone doesn't say whether the big wallets are locked, vesting or team wallets — check the addresses on Solscan before concluding.
 
@@ -77,18 +81,18 @@ Category: Layer 1 (L1) ([category page](https://www.coingecko.com/en/categories/
 
 | Token | Price | Market cap | 24h change |
 |---|---|---|---|
-| **Solana (SOL)** | $65.3000 | $38.72B | -9.79% |
-| [Bitcoin (BTC)](https://www.coingecko.com/en/coins/bitcoin) | $52,554.00 | $1,058.36B | -11.97% |
-| [Ethereum (ETH)](https://www.coingecko.com/en/coins/ethereum) | $1,548.25 | $189.55B | -7.58% |
-| [BNB (BNB)](https://www.coingecko.com/en/coins/binancecoin) | $512.30 | $67.42B | -9.04% |
+| **Solana (SOL)** | $66.1500 | $39.22B | -8.34% |
+| [Bitcoin (BTC)](https://www.coingecko.com/en/coins/bitcoin) | $53,028.00 | $1,066.92B | -10.90% |
+| [Ethereum (ETH)](https://www.coingecko.com/en/coins/ethereum) | $1,563.65 | $191.19B | -6.31% |
+| [BNB (BNB)](https://www.coingecko.com/en/coins/binancecoin) | $515.30 | $67.77B | -8.19% |
 
-How it stacks up: $38.72B market cap is 0.2× the median peer ($189.55B); 24h change -9.79% vs peer median -9.04%.
+How it stacks up: $39.22B market cap is 0.2× the median peer ($191.19B); 24h change -8.34% vs peer median -8.19%.
 
 ## Sources & method
 
 - Market data: CoinGecko `/coins/solana`, `/coins/solana/market_chart` (30d), `/coins/markets`.
 - Onchain data: CoinGecko `/onchain/networks/solana/tokens/So11111111111111111111111111111111111111112`, `/info`, `/top_holders`, `/pools`.
 - Mint authority: read directly from Solana mainnet RPC (`getAccountInfo`, SPL Token Mint layout).
-- Generated 2026-12-03 13:54 UTC. Data by CoinGecko API.
+- Generated 2026-12-03 14:08 UTC. Data by CoinGecko API.
 
 _This memo is research, not investment advice. Figures change by the minute; open the linked CoinGecko pages to verify._

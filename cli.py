@@ -4,6 +4,7 @@
 Usage:
     python cli.py BONK
     python cli.py DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263 --out memo.md
+    python cli.py BONK --lang zh
 
 The CoinGecko API key comes from COINGECKO_API_KEY or ~/.coingecko/api-key.
 """
@@ -27,11 +28,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("query", help="Token ticker (e.g. BONK) or Solana "
                                       "mint address")
     parser.add_argument("--out", help="Also write the memo to this file")
+    parser.add_argument("--lang", choices=["en", "zh"], default="en",
+                        help="Memo language: en (default) or zh (Chinese)")
     args = parser.parse_args(argv)
 
     try:
         client = CoinGeckoClient()
-        memo = build_memo(client, args.query)
+        memo = build_memo(client, args.query, args.lang)
     except (CoinGeckoError, ResolutionError, SolanaRpcError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
