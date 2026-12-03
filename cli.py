@@ -35,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
     except (CoinGeckoError, ResolutionError, SolanaRpcError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    except Exception as exc:  # never crash with a traceback on bad input
+        print(f"Error: could not build a memo for '{args.query}': {exc}",
+              file=sys.stderr)
+        return 1
 
     text = render_markdown(memo)
     print(text)

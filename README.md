@@ -16,6 +16,7 @@ Solana mainnet RPC, not from an indexer.
 ## Quickstart
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate  # optional but recommended
 pip install -r requirements.txt
 cp .env.example .env   # then put your key in .env
 python app.py          # open http://127.0.0.1:5000
@@ -40,6 +41,12 @@ Built against the complimentary **Analyst** plan issued for the hackathon
 
 ## What a memo contains
 
+![Demo walkthrough](screenshots/demo.gif)
+
+Every memo opens with a one-sentence bottom line — the single most
+important finding — then a trust bar (mint / freeze / LP locked / top-10
+share) and Pass / Warn / Fail verdict tiles, then the evidence behind it.
+
 ![BONK memo](screenshots/02-memo-bonk.svg)
 
 1. **Price & market** — price, market cap, FDV, 24h volume, 24h/7d/30d
@@ -50,17 +57,21 @@ Built against the complimentary **Analyst** plan issued for the hackathon
 3. **Holders** — total holder count, top-10 share, top-5 holders.
 4. **Security** — mint authority and freeze authority read from the SPL
    Token mint account on Solana RPC, cross-checked against CoinGecko's
-   onchain info; honeypot flag, GeckoTerminal score, developer holding.
+   onchain info; honeypot flag, GeckoTerminal score, developer holding,
+   and LP-lock percentage plus extra risk flags from RugCheck.
 5. **Peer comparison** — three peers from the token's most specific
    CoinGecko category, with price, market cap and 24h change.
-6. **Red flags & risk rating** — Low / Medium / High, each flag citing the
-   figure behind it.
+6. **Verdict tiles & risk rating** — Low / Medium / High, with one tile
+   per check (Pass / Warn / Fail) and the figure behind it.
 
 ![JUP memo](screenshots/03-memo-jup.svg)
 
 Sample memos: [`examples/bonk.md`](examples/bonk.md),
 [`examples/jup.md`](examples/jup.md),
-[`examples/ray.md`](examples/ray.md).
+[`examples/ray.md`](examples/ray.md),
+[`examples/sol.md`](examples/sol.md) (native SOL),
+[`examples/zec.md`](examples/zec.md) and
+[`examples/near.md`](examples/near.md) (market-only: no Solana contract).
 
 ## How CoinGecko API is used
 
@@ -78,8 +89,6 @@ Base URL `https://pro-api.coingecko.com/api/v3`, header
 | `GET /onchain/networks/solana/tokens/{address}/info` | Holder count & distribution, GT score, honeypot flag, mint/freeze authority (indexer view) |
 | `GET /onchain/networks/solana/tokens/{address}/top_holders` | Top-10 holders and shares |
 | `GET /onchain/networks/solana/tokens/{address}/pools` | Top DEX pools by token, with reserves and 24h volume |
-| `GET /onchain/search/pools` | Fallback pool lookup |
-| `GET /simple/price` | (available; used in early probes) |
 
 Notes from live testing (3 Dec 2026):
 
@@ -87,12 +96,23 @@ Notes from live testing (3 Dec 2026):
   `platforms.solana` field — that is the address as indexed by
   CoinGecko/GeckoTerminal, which is what the onchain endpoints accept.
 - `/onchain/networks/solana/pools/megafilter` returns 404 on the live Pro
-  API, so liquidity depth uses `/tokens/{address}/pools` instead.
+  API. The working path is `/onchain/pools/megafilter` (verified live on
+  the Analyst plan) — but it is a pool-discovery endpoint with no
+  per-token filter, so the memo doesn't use it: per-token liquidity comes
+  from `/tokens/{address}/pools` instead.
 - `/coins/markets` needs a real category id (e.g. `solana-meme-coins`,
   not `solana-meme`); an unknown id returns 404.
 - The onchain `info` endpoint's `is_honeypot` field can be the string
   `"unknown"` rather than a boolean — it is only treated as a flag when
   it is boolean `true`.
+- CoinGecko calls retry up to 3 times on 429 / 5xx with exponential
+  backoff; 404s are not retried.
+- LP-lock percentage and extra risk flags come from RugCheck's free
+  summary endpoint (no key). Its aggregate score is deliberately not
+  used — it is additive, so established tokens score worse than fresh
+  ones. AI Coin Insights (`/coins/{id}/insights`) returns 401 on the
+  complimentary Analyst plan, and `/news` has no reliable per-coin
+  filter, so the memo has no news section rather than a mismatched one.
 
 ## How Solana is used
 
@@ -110,6 +130,13 @@ inflate supply or freeze holder accounts. The result is cross-checked
 against CoinGecko's `info` endpoint. The RPC has two public fallbacks
 (PublicNode, OnFinality) if the primary endpoint does not answer.
 
+Coverage: SOL itself has no SPL mint, so the agent reads Wrapped SOL
+(`So1111…1112`) for the onchain figures and says so in the memo (LP-lock
+does not apply to the native mint). A coin with a CoinGecko page but no
+Solana contract at all (ZEC, NEAR, BTC, ETH…) gets a market-only memo —
+price, 30-day range, peers — with the onchain sections marked not
+applicable instead of a blank error.
+
 ## Project layout
 
 ```
@@ -119,10 +146,11 @@ token_dd/
   coingecko.py         # Pro API client
   resolve.py           # ticker/address -> coin id + mint
   solana_rpc.py        # Mint-account parsing via Solana RPC
+  rugcheck.py          # RugCheck LP-lock + risk summary (free, no key)
   report.py            # memo assembly, flags, Markdown/HTML rendering
 templates/index.html   # web UI
-examples/              # sample memos (BONK, JUP, RAY)
-screenshots/            # web UI screenshots
+examples/              # sample memos (BONK, JUP, RAY, SOL, ZEC, NEAR)
+screenshots/            # web UI screenshots (full-page SVG) + demo.gif
 ```
 
 No database, no background jobs, no Telegram/Discord. Python 3.11+,

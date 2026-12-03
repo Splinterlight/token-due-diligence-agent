@@ -9,8 +9,8 @@ Solana mint address.
 from __future__ import annotations
 
 import os
-import time
 
+from cachetools import TTLCache
 from flask import Flask, render_template, request
 
 from token_dd.coingecko import CoinGeckoClient, CoinGeckoError
@@ -20,8 +20,7 @@ from token_dd.solana_rpc import SolanaRpcError
 
 app = Flask(__name__)
 _client: CoinGeckoClient | None = None
-_cache: dict[str, tuple[float, dict]] = {}
-CACHE_TTL = 120
+_cache: TTLCache = TTLCache(maxsize=64, ttl=120)
 
 
 def get_client() -> CoinGeckoClient:
@@ -32,13 +31,12 @@ def get_client() -> CoinGeckoClient:
 
 
 def get_memo(query: str) -> dict:
-    now = time.time()
     key = query.strip().lower()
     hit = _cache.get(key)
-    if hit and now - hit[0] < CACHE_TTL:
-        return hit[1]
+    if hit is not None:
+        return hit
     memo = build_memo(get_client(), query)
-    _cache[key] = (now, memo)
+    _cache[key] = memo
     return memo
 
 
@@ -60,6 +58,10 @@ def memo():
     except (CoinGeckoError, ResolutionError, SolanaRpcError) as exc:
         return render_template("index.html", memo_html=None, query=query,
                                error=str(exc))
+    except Exception as exc:  # never show a bare 500 page for a bad token
+        return render_template("index.html", memo_html=None, query=query,
+                               error=f"Could not build a memo for '{query}': "
+                                     f"{exc}")
     return render_template("index.html", memo_html=render_html(memo),
                            query=query, error=None,
                            memo_name=f"{memo['name']} ({memo['symbol']})")

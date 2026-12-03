@@ -63,7 +63,7 @@ def get_mint_info(address: str) -> dict:
     last_error: Exception | None = None
     for rpc_url in RPC_ENDPOINTS:
         try:
-            value = _get_account_info(rpc_url, address, timeout=30)
+            value = _get_account_info(rpc_url, address, timeout=10)
         except Exception as exc:  # network error / timeout / RPC error
             last_error = exc
             continue

@@ -24,7 +24,38 @@
   .error { background:#fef2f2; border:1px solid #fecaca; color:#991b1b;
     padding:12px 14px; border-radius:8px; margin-bottom:24px; }
   .memo { background:var(--card); border:1px solid var(--line);
-    border-radius:12px; padding:28px 32px; }
+    border-radius:12px; padding:28px 32px; overflow-x:auto; }
+  .memo svg { max-width:100%; height:auto; display:block; }
+  .memo .trust { background:#f0fdf4; border:1px solid #bbf7d0; color:#166534;
+    padding:10px 14px; border-radius:8px; font-size:14px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+    gap:10px; margin:8px 0 16px; }
+  .tile { border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+    background:#fff; }
+  .tile strong { display:block; font-size:14px; margin-bottom:4px; }
+  .tile .st { display:inline-block; font-size:12px; font-weight:700;
+    padding:1px 8px; border-radius:999px; margin-bottom:6px; }
+  .tile.pass .st { background:#dcfce7; color:#166534; }
+  .tile.warn .st { background:#fef3c7; color:#92400e; }
+  .tile.fail .st { background:#fee2e2; color:#991b1b; }
+  .tile.na .st { background:#e2e8f0; color:#475569; }
+  .tile p { margin:0; font-size:13px; color:var(--muted); line-height:1.5; }
+  .share { display:flex; gap:8px; align-items:center; margin-bottom:16px;
+    background:var(--card); border:1px solid var(--line); border-radius:8px;
+    padding:10px 14px; font-size:13px; color:var(--muted); }
+  .share code { flex:1; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; }
+  .share button { padding:8px 14px; font-size:13px; flex-shrink:0; }
+  @media (max-width:560px) {
+    .wrap { padding:20px 14px 48px; }
+    header h1 { font-size:23px; }
+    form { flex-direction:column; }
+    form button { width:100%; }
+    .memo { padding:20px 16px; }
+    .memo h1 { font-size:20px; }
+    .memo table { font-size:13px; }
+    .memo th, .memo td { padding:6px 6px; }
+  }
   .memo h1 { font-size:24px; margin:0 0 8px; }
   .memo h2 { font-size:19px; margin:28px 0 10px;
     padding-top:20px; border-top:1px solid var(--line); }
@@ -51,11 +82,20 @@
     <p>Enter a Solana token ticker or mint address. Every figure in the memo
     links back to the CoinGecko page it came from.</p>
   </header>
-  <form action="/memo" method="get">
+  <form action="/memo" method="get" id="memo-form">
     <input type="text" name="q" placeholder="BONK, JUP, or a mint address…"
-           value="{{ query }}" autofocus>
-    <button type="submit">Generate memo</button>
+           value="{{ query }}" autofocus required>
+    <button type="submit" id="memo-btn">Generate memo</button>
   </form>
+  <script>
+    // A memo takes a few seconds (live API calls): say so instead of
+    // leaving a frozen-looking page while the judge waits.
+    document.getElementById("memo-form").addEventListener("submit", function () {
+      var btn = document.getElementById("memo-btn");
+      btn.disabled = true;
+      btn.textContent = "Generating…";
+    });
+  </script>
   <p class="hint">Try: <code>BONK</code> · <code>JUP</code> ·
   <code>RAY</code> · or a mint address such as
   <code>DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263</code></p>
@@ -63,9 +103,42 @@
   <div class="error">{{ error }}</div>
   {% endif %}
   {% if memo_html %}
+  <div class="share">
+    <span>Share this memo:</span>
+    <code id="share-url"></code>
+    <button type="button" id="copy-btn">Copy link</button>
+  </div>
   <div class="memo">
     {{ memo_html | safe }}
   </div>
+  <script>
+    // The memo page is a plain GET URL (/memo?q=BONK), so the link in the
+    // address bar is already shareable — this just copies it.
+    (function () {
+      var url = window.location.href;
+      document.getElementById("share-url").textContent = url;
+      var btn = document.getElementById("copy-btn");
+      btn.addEventListener("click", function () {
+        function done(ok) {
+          btn.textContent = ok ? "Copied!" : "Copy failed";
+          setTimeout(function () { btn.textContent = "Copy link"; }, 2000);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () { done(true); },
+            function () { done(false); });
+        } else {
+          var ta = document.createElement("textarea");
+          ta.value = url;
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+          document.body.removeChild(ta);
+          done(ok);
+        }
+      });
+    })();
+  </script>
   {% endif %}
   <footer>Data by CoinGecko API · Mint authority read directly from Solana
   mainnet RPC · Research, not investment advice.</footer>

@@ -15,8 +15,28 @@ def looks_like_address(text: str) -> bool:
     return 32 <= len(text) <= 50 and all(c in _B58_ALPHABET for c in text)
 
 
+# Solana's native token has no SPL mint of its own. Its onchain
+# representation is Wrapped SOL (wSOL), which is what the onchain
+# endpoints index.
+WSOL_MINT = "So11111111111111111111111111111111111111112"
+
+
 class ResolutionError(Exception):
     pass
+
+
+class NotSolanaToken(ResolutionError):
+    """The query resolved to a real CoinGecko coin with no Solana
+    contract — market data exists, onchain checks don't apply."""
+
+    def __init__(self, coin_id, name, symbol, coin):
+        super().__init__(
+            f"{name} ({symbol}) has no Solana contract in CoinGecko data."
+        )
+        self.coin_id = coin_id
+        self.name = name
+        self.symbol = symbol
+        self.coin = coin
 
 
 def resolve(client: CoinGeckoClient, query: str) -> dict:
@@ -43,9 +63,19 @@ def resolve(client: CoinGeckoClient, query: str) -> dict:
                 f"No token found on CoinGecko's Solana index for address "
                 f"{mint}. Check the address and try again."
             ) from None
-        attrs = onchain["data"]["attributes"]
+        attrs = ((onchain or {}).get("data") or {}).get("attributes") or {}
+        if not attrs:
+            raise ResolutionError(
+                f"No token found on CoinGecko's Solana index for address "
+                f"{mint}. Check the address and try again."
+            )
         coin_id = attrs.get("coingecko_coin_id")
-        coin = client.coin(coin_id) if coin_id else None
+        coin = None
+        if coin_id:
+            try:
+                coin = client.coin(coin_id)
+            except NotFound:
+                coin = None
         return {
             "coin_id": coin_id,
             "name": attrs.get("name") or (coin or {}).get("name") or mint,
@@ -53,6 +83,7 @@ def resolve(client: CoinGeckoClient, query: str) -> dict:
             "mint": mint,
             "coin": coin,
             "onchain": onchain,
+            "native": mint == WSOL_MINT,
         }
 
     # Ticker / name search.
@@ -68,12 +99,26 @@ def resolve(client: CoinGeckoClient, query: str) -> dict:
     coin = client.coin(coin_id)
     platforms = coin.get("platforms") or {}
     mint = platforms.get("solana")
+    if coin_id == "solana":
+        # Native SOL: no SPL mint of its own; use Wrapped SOL for the
+        # onchain figures, flagged as native so the memo can say so.
+        onchain = None
+        try:
+            onchain = client.onchain_token(WSOL_MINT)
+        except NotFound:
+            onchain = None
+        return {
+            "coin_id": coin_id,
+            "name": coin.get("name"),
+            "symbol": coin.get("symbol"),
+            "mint": WSOL_MINT,
+            "coin": coin,
+            "onchain": onchain,
+            "native": True,
+        }
     if not mint:
-        raise ResolutionError(
-            f"{coin.get('name')} ({coin.get('symbol', '').upper()}) is not a "
-            f"Solana token (no Solana contract in CoinGecko data). This "
-            f"agent covers Solana tokens only."
-        )
+        raise NotSolanaToken(coin_id, coin.get("name"),
+                            coin.get("symbol"), coin)
     onchain = None
     try:
         onchain = client.onchain_token(mint)
@@ -86,4 +131,5 @@ def resolve(client: CoinGeckoClient, query: str) -> dict:
         "mint": mint,
         "coin": coin,
         "onchain": onchain,
+        "native": False,
     }
