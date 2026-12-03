@@ -41,7 +41,7 @@ Built against the complimentary **Analyst** plan issued for the hackathon
 
 ## What a memo contains
 
-![Demo walkthrough](screenshots/demo.gif)
+![Demo walkthrough](screenshots/02-memo-bonk.svg)
 
 Every memo opens with a one-sentence bottom line — the single most
 important finding — then a trust bar (mint / freeze / LP locked / top-10
@@ -150,7 +150,7 @@ token_dd/
   report.py            # memo assembly, flags, Markdown/HTML rendering
 templates/index.html   # web UI
 examples/              # sample memos (BONK, JUP, RAY, SOL, ZEC, NEAR)
-screenshots/            # web UI screenshots (full-page SVG) + demo.gif
+screenshots/            # web UI screenshots (full-page SVG)
 ```
 
 No database, no background jobs, no Telegram/Discord. Python 3.11+,
