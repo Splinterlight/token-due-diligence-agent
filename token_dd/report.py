@@ -198,43 +198,114 @@ def _lead_sentence(flag, top10_share, top1_share, dev_holding, gt_score,
     return ""
 
 
-def _plain_words(lang, *, rpc_exists, mint_live, freeze_live, rpc_note,
+def _plain_words(lang, *, risk, rpc_exists, mint_live, freeze_live, rpc_note,
                  is_honeypot, top10_share, rug_lp_locked, has_pools,
-                 top_pool_reserve, chg30, market_only=False) -> list[str]:
-    """2–4 plain-language sentences from the same facts as the verdict.
-    No jargon, no invented numbers, no advice — just what the checks mean
-    for a reader who has never bought crypto."""
+                 top_pool_reserve, chg24, chg30, peer_median_chg24,
+                 is_native=False, market_only=False) -> dict:
+    """Plain-words section: one bottom line, a five-item checklist, and
+    one line on the recent price. Analyst-summary tone — professional
+    but clear: complete sentences, neutral wording, steady voice.
+    Each checklist item names the check, gives this token's number,
+    then says what it means for the reader. No mechanism, no invented
+    numbers, no advice."""
+    colon = "：" if lang == "zh" else ": "
+    _join = "" if lang == "zh" else " "
     if market_only:
-        s = [tr(lang, "plain_market_only")]
-        if chg30 is not None and chg30 <= -30:
-            s.append(tr(lang, "plain_decline", pct=abs(chg30)))
-        return s
-    s = []
+        return {
+            "conclusion": tr(lang, "plain_conc_market"),
+            "checks": [],
+            "trend": _plain_trend(lang, chg24, chg30, peer_median_chg24),
+            "note": tr(lang, "plain_scope"),
+        }
+    conc_key = {"Low": "plain_conc_low", "Medium": "plain_conc_medium",
+                "High": "plain_conc_high"}.get(risk, "plain_conc_low")
+    checks = []
+    # 1. Mint authority
     if rpc_exists:
-        if not mint_live and not freeze_live:
-            s.append(tr(lang, "plain_both_revoked"))
+        checks.append(tr(lang, "plain_ck_mint_live" if mint_live
+                         else "plain_ck_mint_revoked"))
+    else:
+        checks.append(tr(lang, "plain_ck_mint_nodata"))
+    # 2. Freeze authority
+    if rpc_exists:
+        checks.append(tr(lang, "plain_ck_freeze_live" if freeze_live
+                         else "plain_ck_freeze_revoked"))
+    else:
+        checks.append(tr(lang, "plain_ck_freeze_nodata"))
+    # 3. Liquidity: deepest pool + locked share
+    if has_pools and top_pool_reserve is not None:
+        if top_pool_reserve < 100_000:
+            pool = tr(lang, "plain_pool_thin", usd=fmt_usd(top_pool_reserve))
         else:
-            if mint_live:
-                s.append(tr(lang, "plain_mint_live"))
-            if freeze_live:
-                s.append(tr(lang, "plain_freeze_live"))
-    elif rpc_note:
-        s.append(tr(lang, "plain_rpc_fail"))
+            pool = tr(lang, "plain_pool_deep", usd=fmt_usd(top_pool_reserve))
+        if is_native:
+            lock = tr(lang, "plain_lock_native")
+        elif rug_lp_locked is None:
+            lock = tr(lang, "plain_lock_na")
+        elif rug_lp_locked >= 80:
+            lock = tr(lang, "plain_lock_high", pct=rug_lp_locked)
+        elif rug_lp_locked >= 50:
+            lock = tr(lang, "plain_lock_mid", pct=rug_lp_locked)
+        else:
+            lock = tr(lang, "plain_lock_low", pct=rug_lp_locked)
+        checks.append(f"{tr(lang, 'c_liquidity')}{colon}{pool}{_join}{lock}")
+    else:
+        checks.append(f"{tr(lang, 'c_liquidity')}{colon}"
+                      f"{tr(lang, 'plain_pool_none')}")
+    # 4. Top-10 holders (30% is the worth-watching line)
+    if top10_share is None:
+        checks.append(tr(lang, "plain_ck_top10_na"))
+    elif top10_share >= 50:
+        item = tr(lang, "plain_ck_top10_high", pct=top10_share)
+        if is_native:
+            item += _join + tr(lang, "plain_top10_native")
+        checks.append(item)
+    elif top10_share >= 30:
+        item = tr(lang, "plain_ck_top10_mid", pct=top10_share)
+        if is_native:
+            item += _join + tr(lang, "plain_top10_native")
+        checks.append(item)
+    else:
+        checks.append(tr(lang, "plain_ck_top10_low", pct=top10_share))
+    # 5. Can you sell (honeypot). The tile treats anything that is not
+    # an explicit True as "not flagged"; plain words follow the same
+    # rule so the two never disagree.
     if is_honeypot is True:
-        s.append(tr(lang, "plain_honeypot"))
-    if top10_share is not None and top10_share >= 50:
-        s.append(tr(lang, "plain_top10_half", pct=top10_share))
-    elif top10_share is not None and top10_share >= 35:
-        s.append(tr(lang, "plain_top10_high", pct=top10_share))
-    if has_pools and rug_lp_locked is not None and rug_lp_locked < 50:
-        s.append(tr(lang, "plain_lp_low", pct=rug_lp_locked))
-    if top_pool_reserve and top_pool_reserve < 100_000:
-        s.append(tr(lang, "plain_thin", usd=fmt_usd(top_pool_reserve)))
-    if chg30 is not None and chg30 <= -30:
-        s.append(tr(lang, "plain_decline", pct=abs(chg30)))
-    if not s:
-        s.append(tr(lang, "plain_clean"))
-    return s[:4]
+        checks.append(tr(lang, "plain_ck_hp_flag"))
+    elif is_honeypot is None:
+        checks.append(tr(lang, "plain_ck_hp_na"))
+    else:
+        checks.append(tr(lang, "plain_ck_hp_ok"))
+    return {
+        "conclusion": tr(lang, conc_key),
+        "checks": checks,
+        "trend": _plain_trend(lang, chg24, chg30, peer_median_chg24),
+        "note": "",
+    }
+
+
+def _plain_trend(lang, chg24, chg30, peer_median_chg24) -> str:
+    """One line on the recent price: the 30-day and 24-hour moves, plus
+    how the 24-hour move compares with the peer median when available."""
+    parts = []
+    if chg30 is not None:
+        verb = tr(lang, "plain_fell" if chg30 < 0 else "plain_rose")
+        parts.append(tr(lang, "plain_trend30", v=verb, pct=abs(chg30)))
+    if chg24 is not None:
+        verb = tr(lang, "plain_fell" if chg24 < 0 else "plain_rose")
+        parts.append(tr(lang, "plain_trend24", v=verb, pct=abs(chg24)))
+    if chg24 is not None and peer_median_chg24 is not None:
+        if chg24 > peer_median_chg24 + 2:
+            key = "plain_peer_better"
+        elif chg24 < peer_median_chg24 - 2:
+            key = "plain_peer_worse"
+        else:
+            key = "plain_peer_same"
+        parts.append(tr(lang, key, median=fmt_pct(peer_median_chg24)))
+    if not parts:
+        return ""
+    join = "" if lang == "zh" else " "
+    return tr(lang, "plain_trend_label") + join.join(parts)
 
 
 def _fetch_peers(client: CoinGeckoClient, coin_id, categories):
@@ -279,6 +350,64 @@ def _fetch_peers(client: CoinGeckoClient, coin_id, categories):
             "median_chg24": peer_median_chg24}
 
 
+def _trust_meters(lang, mint_state, freeze_state, lp_pct, top10_share):
+    """Structured trust-bar meters for the HTML card.
+
+    mint_state / freeze_state: "revoked" | "live" | None (no data).
+    lp_pct / top10_share: float percentages or None.
+    Statuses, colours and one-word judgements follow the verdict tiles'
+    thresholds (LP: Pass >= 50, Warn >= 10; Top 10: Fail >= 50,
+    Warn >= 35); the threshold lines are the plain-words reference
+    levels (LP target 80%, Top 10 watch 30%). No new judgement.
+    """
+    T = lambda k, **kw: tr(lang, k, **kw)
+    meters = []
+    for state, key in ((mint_state, "c_mint"), (freeze_state, "c_freeze")):
+        if state == "revoked":
+            meters.append({"label": T(key), "kind": "switch", "pct": 100.0,
+                           "status": "pass", "value": T("trust_revoked"),
+                           "judge": "✓", "threshold": None,
+                           "threshold_label": None})
+        elif state == "live":
+            meters.append({"label": T(key), "kind": "switch", "pct": 100.0,
+                           "status": "fail", "value": T("trust_live"),
+                           "judge": "✗", "threshold": None,
+                           "threshold_label": None})
+        else:
+            meters.append({"label": T(key), "kind": "switch", "pct": None,
+                           "status": "na", "value": T("trust_na"),
+                           "judge": "—", "threshold": None,
+                           "threshold_label": None})
+    if lp_pct is None:
+        meters.append({"label": T("c_lp"), "kind": "pct", "pct": None,
+                       "status": "na", "value": T("trust_na"), "judge": "—",
+                       "threshold": None, "threshold_label": None})
+    else:
+        lp_status = ("pass" if lp_pct >= 50 else
+                     "warn" if lp_pct >= 10 else "fail")
+        lp_judge = {"pass": "trust_j_lp_ok", "warn": "trust_j_lp_low",
+                    "fail": "trust_j_lp_vlow"}[lp_status]
+        meters.append({"label": T("c_lp"), "kind": "pct", "pct": float(lp_pct),
+                       "status": lp_status, "value": f"{lp_pct:.0f}%",
+                       "judge": T(lp_judge), "threshold": 80.0,
+                       "threshold_label": T("trust_target", pct=80)})
+    if top10_share is None:
+        meters.append({"label": T("c_top10"), "kind": "pct", "pct": None,
+                       "status": "na", "value": T("trust_na"), "judge": "—",
+                       "threshold": None, "threshold_label": None})
+    else:
+        top_status = ("fail" if top10_share >= 50 else
+                      "warn" if top10_share >= 35 else "pass")
+        top_judge = {"pass": "trust_j_top_ok", "warn": "trust_j_top_high",
+                     "fail": "trust_j_top_vhigh"}[top_status]
+        meters.append({"label": T("c_top10"), "kind": "pct",
+                       "pct": float(top10_share), "status": top_status,
+                       "value": f"{top10_share:.1f}%", "judge": T(top_judge),
+                       "threshold": 30.0,
+                       "threshold_label": T("trust_watch", pct=30)})
+    return meters
+
+
 def build_memo(client: CoinGeckoClient, query: str, lang: str = "en") -> dict:
     """Fetch everything and return a memo dict ready for rendering.
     ``lang`` is "en" or "zh"; every user-facing string in the memo is
@@ -298,6 +427,7 @@ def build_memo(client: CoinGeckoClient, query: str, lang: str = "en") -> dict:
 
     coin_url = COINGECKO_COIN_URL.format(coin_id=coin_id) if coin_id else None
     gt_token_url = GECKO_TERMINAL_TOKEN_URL.format(mint=mint)
+    logo_url = _logo_url(coin)
 
     md = (coin or {}).get("market_data", {}) if coin else {}
     price = (md.get("current_price") or {}).get("usd")
@@ -677,6 +807,15 @@ def build_memo(client: CoinGeckoClient, query: str, lang: str = "en") -> dict:
             "plain": T(plain_key) if plain_key else "",
         })
 
+    mint_state = (None if not (rpc and rpc.get("exists")) else
+                  "revoked" if not rpc_mint_auth else "live")
+    freeze_state = (None if not (rpc and rpc.get("exists")) else
+                    "revoked" if not rpc_freeze_auth else "live")
+    trust_meters = _trust_meters(lang, mint_state, freeze_state,
+                                 rug_lp_locked, top10_share)
+    # Markdown trust line: the same four facts, with a one-word
+    # judgement on the two bare percentages so the line reads alone.
+    _paren = "（{}）" if lang == "zh" else " ({})"
     trust_bits = []
     if rpc and rpc.get("exists"):
         trust_bits.append(T("trust_mint_revoked") if not rpc_mint_auth
@@ -684,13 +823,16 @@ def build_memo(client: CoinGeckoClient, query: str, lang: str = "en") -> dict:
         trust_bits.append(T("trust_freeze_revoked") if not rpc_freeze_auth
                           else T("trust_freeze_live"))
     if rug_lp_locked is not None:
-        trust_bits.append(T("trust_lp", pct=rug_lp_locked))
+        trust_bits.append(T("trust_lp", pct=rug_lp_locked)
+                          + _paren.format(trust_meters[2]["judge"]))
     if top10_share is not None:
-        trust_bits.append(T("trust_top10", pct=top10_share))
+        trust_bits.append(T("trust_top10", pct=top10_share)
+                          + _paren.format(trust_meters[3]["judge"]))
     trust_bar = " · ".join(trust_bits)
 
     plain = _plain_words(
         lang,
+        risk=risk,
         rpc_exists=bool(rpc and rpc.get("exists")),
         mint_live=bool(rpc_mint_auth),
         freeze_live=bool(rpc_freeze_auth),
@@ -700,7 +842,10 @@ def build_memo(client: CoinGeckoClient, query: str, lang: str = "en") -> dict:
         rug_lp_locked=rug_lp_locked,
         has_pools=bool(pools),
         top_pool_reserve=top_pool["reserve_usd"] if top_pool else None,
+        chg24=chg24,
         chg30=chg30,
+        peer_median_chg24=peer_median_chg24,
+        is_native=is_native,
     )
 
     memo = {
@@ -710,6 +855,7 @@ def build_memo(client: CoinGeckoClient, query: str, lang: str = "en") -> dict:
         "mint": mint,
         "coin_id": coin_id,
         "coin_url": coin_url,
+        "logo_url": logo_url,
         "price_url": coin_url or gt_token_url,
         "coin_data_missing": coin_data_missing,
         "gt_token_url": gt_token_url,
@@ -721,6 +867,7 @@ def build_memo(client: CoinGeckoClient, query: str, lang: str = "en") -> dict:
                   for s, _k, t, d in flags],
         "checks": checks,
         "trust_bar": trust_bar,
+        "trust_meters": trust_meters,
         "plain": plain,
         "price": {
             "price": price, "market_cap": market_cap, "fdv": fdv,
@@ -781,6 +928,7 @@ def build_market_memo(client: CoinGeckoClient, query: str, coin_id: str,
     symbol = (symbol or "").upper()
     coin = client.coin(coin_id)
     coin_url = COINGECKO_COIN_URL.format(coin_id=coin_id)
+    logo_url = _logo_url(coin)
 
     md = coin.get("market_data", {}) or {}
     price = (md.get("current_price") or {}).get("usd")
@@ -848,9 +996,11 @@ def build_market_memo(client: CoinGeckoClient, query: str, coin_id: str,
 
     plain = _plain_words(
         lang,
+        risk=risk,
         rpc_exists=False, mint_live=False, freeze_live=False, rpc_note=None,
         is_honeypot=None, top10_share=None, rug_lp_locked=None,
-        has_pools=False, top_pool_reserve=None, chg30=chg30,
+        has_pools=False, top_pool_reserve=None, chg24=chg24, chg30=chg30,
+        peer_median_chg24=peers_data["median_chg24"],
         market_only=True,
     )
 
@@ -861,6 +1011,7 @@ def build_market_memo(client: CoinGeckoClient, query: str, coin_id: str,
         "mint": None,
         "coin_id": coin_id,
         "coin_url": coin_url,
+        "logo_url": logo_url,
         "price_url": coin_url,
         "coin_data_missing": False,
         "gt_token_url": "",
@@ -872,6 +1023,7 @@ def build_market_memo(client: CoinGeckoClient, query: str, coin_id: str,
                   for s, _k, t, d in flags],
         "checks": checks,
         "trust_bar": "",
+        "trust_meters": _trust_meters(lang, None, None, None, None),
         "plain": plain,
         "price": {
             "price": price, "market_cap": market_cap, "fdv": fdv,
@@ -902,6 +1054,21 @@ def build_market_memo(client: CoinGeckoClient, query: str, coin_id: str,
         "coverage": "market-only",
         "mint_note": None,
     }
+
+
+def _logo_url(coin):
+    """Token logo from the CoinGecko coin payload (stable CDN URL).
+
+    Only accepts CoinGecko's own asset host; anything else (or a
+    missing image) yields None and the renderer falls back to a
+    coloured initial disc, never a broken image."""
+    img = (coin or {}).get("image") or {}
+    url = img.get("large") or img.get("small") or ""
+    if isinstance(url, str) and url.startswith(
+            ("https://assets.coingecko.com/",
+             "https://coin-images.coingecko.com/")):
+        return url
+    return None
 
 
 def _to_float(value):
@@ -970,8 +1137,19 @@ def render_markdown(m: dict) -> str:
     if m.get("plain"):
         L.append(f"## {T('h_plain')}")
         L.append("")
-        L.append("".join(m["plain"]) if lang == "zh" else " ".join(m["plain"]))
+        _pl = m["plain"]
+        L.append(_pl["conclusion"])
         L.append("")
+        for _item in _pl["checks"]:
+            L.append(f"- {_item}")
+        if _pl["checks"]:
+            L.append("")
+        if _pl.get("note"):
+            L.append(_pl["note"])
+            L.append("")
+        if _pl.get("trend"):
+            L.append(_pl["trend"])
+            L.append("")
     L.append(f"## {T('h_verdict')}")
     L.append("")
     if m["checks"]:
@@ -1144,20 +1322,110 @@ def _sparkline_svg(values: list[float], width: int = 520, height: int = 80) -> s
 
 
 def render_html(m: dict) -> str:
-    """Render the memo as an HTML fragment (escaped)."""
+    """Render the memo as card-based HTML (escaped).
+
+    Presentation only: every figure, link, conclusion and threshold is
+    the same value the old flat renderer emitted — the memo dict is
+    untouched and no new judgement is introduced. Section chips reuse
+    the verdict tiles' own Pass/Warn/Fail statuses.
+    """
     lang = m.get("lang", "en")
     T = lambda k, **kw: tr(lang, k, **kw)
     p, liq, h, sec = m["price"], m["liquidity"], m["holders"], m["security"]
     e = html.escape
 
-    def risk_badge(risk: str) -> str:
+    def risk_badge(risk: str, large: bool = False) -> str:
         color = {"High": "#dc2626", "Medium": "#d97706", "Low": "#059669"}[risk]
-        return (f'<span style="background:{color};color:#fff;padding:2px 10px;'
-                f'border-radius:999px;font-weight:600">'
+        pad = "8px 18px" if large else "2px 10px"
+        size = "16px" if large else "inherit"
+        return (f'<span style="background:{color};color:#fff;padding:{pad};'
+                f'border-radius:999px;font-weight:700;font-size:{size}">'
                 f"{e(risk_label(lang, risk))}</span>")
 
+    _LOGO_FB_COLORS = ("#2563eb", "#0891b2", "#7c3aed",
+                       "#059669", "#d97706", "#e11d48")
+
+    def logo_html() -> str:
+        """Circular token logo; a coloured initial disc when there is
+        no logo, or when the image fails to load (onerror swaps in
+        the disc, so the hero never shows a broken image)."""
+        initial = ((m.get("symbol") or m.get("name") or "?")[:1]).upper()
+        color = _LOGO_FB_COLORS[
+            sum(map(ord, m.get("symbol") or "")) % len(_LOGO_FB_COLORS)]
+        hidden = ";display:none" if m.get("logo_url") else ""
+        fb = (f"<span class='logo-fallback' id='logo-fb' "
+              f"style='background:{color}{hidden}'>{e(initial)}</span>")
+        if not m.get("logo_url"):
+            return fb
+        return (f"<img class='logo' src='{e(m['logo_url'])}' alt='' loading='lazy' "
+                f"onerror='this.style.display=\"none\";"
+                f"document.getElementById(\"logo-fb\").style.display=\"flex\";'>"
+                + fb)
+
+    def chg_cls(value) -> str:
+        if value is None:
+            return ""
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            return ""
+        return "up" if v > 0 else "down" if v < 0 else ""
+
+    _rank = {"Fail": 3, "Warn": 2, "Pass": 1, "—": 0}
+    _check_status = {c["name"]: c["status"] for c in m.get("checks", [])}
+
+    def section_chip(*key_names: str) -> str:
+        """Worst verdict-tile status among the named checks, as a chip.
+
+        Returns "" when none of the checks exist or the worst is "—".
+        """
+        found = [_check_status.get(T(n)) for n in key_names]
+        found = [s for s in found if s]
+        if not found:
+            return ""
+        worst = max(found, key=lambda s: _rank.get(s, 0))
+        if _rank.get(worst, 0) == 0:
+            return ""
+        cls = {"Pass": "pass", "Warn": "warn", "Fail": "fail"}.get(worst, "na")
+        return (f"<span class='chip chip-{cls}'>"
+                f"{e(status_label(lang, worst))}</span>")
+
+    def stat(label: str, value_html: str, cls: str = "") -> str:
+        return (f"<div class='stat'><span class='stat-label'>{e(label)}</span>"
+                f"<span class='stat-value {cls}'>{value_html}</span></div>")
+
+    def meter_html(mt: dict) -> str:
+        """One trust-bar meter: label + bar + value + one-word judgement.
+
+        Switch meters are a full bar (green when revoked, red when live);
+        percentage meters fill to the value, with a dashed threshold line
+        when one applies. Missing data shows an empty track and "n/a".
+        """
+        status = mt.get("status", "na")
+        pct = mt.get("pct")
+        fill = ""
+        if pct is not None:
+            w = max(0.0, min(100.0, float(pct)))
+            fill = (f"<div class='meter-fill {status}' "
+                    f"style='width:{w:.1f}%'></div>")
+        mark = ""
+        if mt.get("threshold") is not None:
+            mark = (f"<div class='meter-mark' "
+                    f"style='left:{float(mt['threshold']):.0f}%'>"
+                    f"<span>{e(mt.get('threshold_label') or '')}</span></div>")
+        return (f"<div class='meter'><div class='meter-head'>"
+                f"<span class='meter-label'>{e(mt['label'])}</span>"
+                f"<span class='meter-val'>{e(mt['value'])}</span>"
+                f"<span class='meter-judge {status}'>{e(mt['judge'])}</span>"
+                f"</div><div class='meter-track'>{fill}{mark}</div></div>")
+
     parts = []
-    parts.append(f"<h1>{e(T('memo_title', name=m['name'], symbol=m['symbol']))}</h1>")
+
+    # ---- Hero card: token name + price stats + risk badge + verdict ----
+    parts.append("<section class='card hero'>")
+    parts.append("<div class='hero-top'>")
+    parts.append(f"<div class='hero-id'><div class='hero-title-row'>{logo_html()}"
+                 f"<h1>{e(T('memo_title', name=m['name'], symbol=m['symbol']))}</h1></div>")
     if m.get("coverage") == "market-only":
         parts.append(
             f"<p class='meta'>{e(T('coverage_line', name=m['name'], ts=m['generated_at']))}<br>"
@@ -1175,20 +1443,50 @@ def render_html(m: dict) -> str:
             f"{cg_link}"
             f"<a href='{e(m['gt_token_url'])}'>{e(T('token_page'))}</a></p>"
         )
+    parts.append("</div>")
+    parts.append(f"<div class='hero-badge'>{risk_badge(m['risk'], large=True)}</div>")
+    parts.append("</div>")
+    coin_link = f"<a href='{e(m['price_url'])}'>{e(fmt_price(p['price']))}</a>"
+    mcap_link = f"<a href='{e(m['price_url'])}'>{e(fmt_usd(p['market_cap']))}</a>"
+    parts.append("<div class='stats'>")
+    parts.append(stat(T("m_price"), coin_link))
+    parts.append(stat(T("m_mcap"), mcap_link))
+    parts.append(stat(T("m_chg24"), e(fmt_pct(p["chg24"])), chg_cls(p["chg24"])))
+    parts.append(stat(T("m_chg30"), e(fmt_pct(p["chg30"])), chg_cls(p["chg30"])))
+    parts.append("</div>")
     _colon = "：" if lang == "zh" else ": "
     _dash = "——" if lang == "zh" else " — "
-    parts.append(f"<p><strong>{e(T('risk_rating'))}{_colon}{risk_badge(m['risk'])}</strong>{_dash}"
+    parts.append(f"<p class='risk-line'><strong>{e(T('risk_rating'))}{_colon}"
+                 f"{e(risk_label(lang, m['risk']))}</strong>{_dash}"
                  f"{e(m['verdict'])}</p>")
-    if m.get("trust_bar"):
-        parts.append(f"<p class='trust'>{e(T('trust'))}{_colon}{e(m['trust_bar'])}</p>")
-    if m.get("plain"):
-        parts.append(f"<h2>{e(T('h_plain'))}</h2>")
-        _plain_text = "".join(m["plain"]) if lang == "zh" else " ".join(m["plain"])
-        parts.append(f"<div class='plain'><p>{e(_plain_text)}</p></div>")
-    if p["spark"]:
-        parts.append(f"<h3>{e(T('h_spark'))}</h3>" + _sparkline_svg(p["spark"]))
+    parts.append("</section>")
 
-    parts.append(f"<h2>{e(T('h_verdict'))}</h2>")
+    # ---- Key signals card: the trust bar as visual meters ----
+    _meters = m.get("trust_meters") or []
+    if _meters:
+        parts.append("<section class='card trust-card'>")
+        parts.append(f"<div class='card-h'><h2>{e(T('trust'))}</h2></div>")
+        for _mt in _meters:
+            parts.append(meter_html(_mt))
+        parts.append("</section>")
+
+    # ---- Overall assessment card ----
+    if m.get("plain"):
+        parts.append(f"<section class='card acc-plain'><div class='card-h'><h2>{e(T('h_plain'))}</h2></div>")
+        _pl = m["plain"]
+        _plain_html = [f"<p>{e(_pl['conclusion'])}</p>"]
+        if _pl["checks"]:
+            _items = "".join(f"<li>{e(_it)}</li>" for _it in _pl["checks"])
+            _plain_html.append(f"<ul>{_items}</ul>")
+        if _pl.get("note"):
+            _plain_html.append(f"<p>{e(_pl['note'])}</p>")
+        if _pl.get("trend"):
+            _plain_html.append(f"<p>{e(_pl['trend'])}</p>")
+        parts.append(f"<div class='plain'>{''.join(_plain_html)}</div>")
+        parts.append("</section>")
+
+    # ---- Verdict tiles card ----
+    parts.append(f"<section class='card'><div class='card-h'><h2>{e(T('h_verdict'))}</h2></div>")
     if m["checks"]:
         parts.append("<div class='tiles'>")
         for c in m["checks"]:
@@ -1203,18 +1501,28 @@ def render_html(m: dict) -> str:
         parts.append("</div>")
     else:
         parts.append(f"<p>{e(T('no_checks'))}</p>")
+    parts.append("</section>")
 
     def table(rows):
-        out = ["<table>"]
+        out = ["<div class='table-wrap'><table>"]
         for i, row in enumerate(rows):
             tag = "th" if i == 0 else "td"
             out.append("<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in row) + "</tr>")
-        out.append("</table>")
+        out.append("</table></div>")
         return "".join(out)
 
-    parts.append(f"<h2>{e(T('h_price'))}</h2>")
-    coin_link = f"<a href='{e(m['price_url'])}'>{e(fmt_price(p['price']))}</a>"
-    mcap_link = f"<a href='{e(m['price_url'])}'>{e(fmt_usd(p['market_cap']))}</a>"
+    # ---- Price & market card ----
+    parts.append(f"<section class='card acc-price'><div class='card-h'><h2>{e(T('h_price'))}</h2></div>")
+    _strip = []
+    if p["vol24"] is not None:
+        _strip.append(stat(T("m_vol24"), e(fmt_usd(p["vol24"]))))
+    if p["range30"]:
+        _strip.append(stat(T("m_range"),
+                           e(f"{fmt_price(p['range30']['low'])} – {fmt_price(p['range30']['high'])}")))
+    if _strip:
+        parts.append(f"<div class='stats strip'>{''.join(_strip)}</div>")
+    if p["spark"]:
+        parts.append(f"<h3>{e(T('h_spark'))}</h3>" + _sparkline_svg(p["spark"]))
     rows = [
         [e(T("th_metric")), e(T("th_value"))],
         [e(T("m_price")), coin_link],
@@ -1235,9 +1543,20 @@ def render_html(m: dict) -> str:
     parts.append(table(rows))
     if m["coin_data_missing"]:
         parts.append(f"<p>{e(T('coin_data_missing_note'))}</p>")
+    parts.append("</section>")
 
-    parts.append(f"<h2>{e(T('h_liquidity'))}</h2>")
+    # ---- Liquidity card ----
+    parts.append(f"<section class='card acc-liq'><div class='card-h'><h2>{e(T('h_liquidity'))}</h2>"
+                 f"{section_chip('c_lp', 'c_liquidity')}</div>")
     if liq["pools"]:
+        _strip = []
+        if liq["total_pool_reserve"]:
+            _strip.append(stat(T("stat_total_reserve"), e(fmt_usd(liq["total_pool_reserve"]))))
+        _top = liq["pools"][0]
+        if _top.get("reserve_usd"):
+            _strip.append(stat(T("stat_top_pool"), e(fmt_usd(_top["reserve_usd"]))))
+        if _strip:
+            parts.append(f"<div class='stats strip'>{''.join(_strip)}</div>")
         rows = [[e(T("th_pool")), e(T("th_reserve")), e(T("th_vol24"))]]
         for pool in liq["pools"]:
             rows.append([
@@ -1255,11 +1574,21 @@ def render_html(m: dict) -> str:
             parts.append(f"<p>{e(T('no_pools_market', name=m['name']))}</p>")
         else:
             parts.append(f"<p>{e(T('no_pools'))}</p>")
+    parts.append("</section>")
 
-    parts.append(f"<h2>{e(T('h_holders'))}</h2>")
+    # ---- Holders card ----
+    parts.append(f"<section class='card acc-holders'><div class='card-h'><h2>{e(T('h_holders'))}</h2>"
+                 f"{section_chip('c_top10')}</div>")
     if m.get("coverage") == "market-only":
         parts.append(f"<p>{e(T('holders_market_only', name=m['name']))}</p>")
     else:
+        _strip = []
+        if h["count"]:
+            _strip.append(stat(T("stat_holders"), e(fmt_num(h["count"]))))
+        if h["top10_share"] is not None:
+            _strip.append(stat(T("c_top10"), e(f"{h['top10_share']:.1f}%")))
+        if _strip:
+            parts.append(f"<div class='stats strip'>{''.join(_strip)}</div>")
         parts.append(f"<p>{T('holders_total_html', n=e(fmt_num(h['count'])))}"
                      + (f" (<a href='{e(m['gt_token_url'])}'>{e(T('token_page'))}</a>)" if h["count"] else "") + "</p>")
     if h["top10_share"] is not None:
@@ -1278,37 +1607,51 @@ def render_html(m: dict) -> str:
             ])
         parts.append(table(rows))
         parts.append(f"<p>{e(T('concentration_note'))}</p>")
+    parts.append("</section>")
 
-    parts.append(f"<h2>{e(T('h_security'))}</h2><ul>")
+    # ---- Security card ----
+    parts.append(f"<section class='card acc-sec'><div class='card-h'><h2>{e(T('h_security'))}</h2>"
+                 f"{section_chip('c_mint', 'c_freeze', 'c_honeypot', 'c_gt')}</div>")
+    _sec_items = []
     if m.get("coverage") == "market-only":
-        parts.append(f"<li>{e(T('sec_market_only', name=m['name']))}</li>")
+        _sec_items.append(f"<li>{e(T('sec_market_only', name=m['name']))}</li>")
     else:
         if sec["rpc_exists"]:
-            parts.append(f"<li>{T('sec_mint_html', value=e(T('sec_revoked')) if not sec['rpc_mint_auth'] else e(sec['rpc_mint_auth']))}</li>")
-            parts.append(f"<li>{T('sec_freeze_html', value=e(T('sec_revoked')) if not sec['rpc_freeze_auth'] else e(sec['rpc_freeze_auth']))}</li>")
+            _sec_items.append(f"<li>{T('sec_mint_html', value=e(T('sec_revoked')) if not sec['rpc_mint_auth'] else e(sec['rpc_mint_auth']))}</li>")
+            _sec_items.append(f"<li>{T('sec_freeze_html', value=e(T('sec_revoked')) if not sec['rpc_freeze_auth'] else e(sec['rpc_freeze_auth']))}</li>")
         elif sec["rpc_note"]:
-            parts.append(f"<li>{e(T('sec_rpc_failed', note=sec['rpc_note']))}</li>")
+            _sec_items.append(f"<li>{e(T('sec_rpc_failed', note=sec['rpc_note']))}</li>")
         else:
-            parts.append(f"<li>{e(T('sec_rpc_notfound'))}</li>")
+            _sec_items.append(f"<li>{e(T('sec_rpc_notfound'))}</li>")
         if sec["info_mint_auth"] is not None or sec["info_freeze_auth"] is not None:
-            parts.append(f"<li>{e(T('sec_info', a=sec['info_mint_auth'], b=sec['info_freeze_auth']))}</li>")
+            _sec_items.append(f"<li>{e(T('sec_info', a=sec['info_mint_auth'], b=sec['info_freeze_auth']))}</li>")
         if sec["rug_available"]:
             pct = sec["rug_lp_locked_pct"]
             pct_txt = f"<strong>{pct:.1f}%</strong>" if pct is not None else "n/a"
-            parts.append(f"<li>{T('sec_lp_html', pct=pct_txt, url=e(sec['rug_report_url']))}</li>")
+            _sec_items.append(f"<li>{T('sec_lp_html', pct=pct_txt, url=e(sec['rug_report_url']))}</li>")
         elif sec["rug_note"]:
-            parts.append(f"<li>{e(T('sec_rug_note', note=sec['rug_note']))}</li>")
+            _sec_items.append(f"<li>{e(T('sec_rug_note', note=sec['rug_note']))}</li>")
         else:
-            parts.append(f"<li>{e(T('sec_rug_none'))}</li>")
-        parts.append(f"<li>{T('sec_hp_html', label=e(_honeypot_label(sec['is_honeypot'], lang)))}</li>")
+            _sec_items.append(f"<li>{e(T('sec_rug_none'))}</li>")
+        _sec_items.append(f"<li>{T('sec_hp_html', label=e(_honeypot_label(sec['is_honeypot'], lang)))}</li>")
         if sec["gt_score"] is not None:
-            parts.append(f"<li>{T('sec_gt_html', score=sec['gt_score'])}"
+            _sec_items.append(f"<li>{T('sec_gt_html', score=sec['gt_score'])}"
                          + (e(T("sec_gt_verified")) if sec["gt_verified"] else "") + "</li>")
         if sec["dev_holding"] is not None:
-            parts.append(f"<li>{T('sec_dev_html', pct=float(sec['dev_holding']))}</li>")
-    parts.append("</ul>")
+            _sec_items.append(f"<li>{T('sec_dev_html', pct=float(sec['dev_holding']))}</li>")
+    if m.get("coverage") != "market-only":
+        _strip = []
+        if sec["rug_available"] and sec["rug_lp_locked_pct"] is not None:
+            _strip.append(stat(T("c_lp"), e(f"{sec['rug_lp_locked_pct']:.1f}%")))
+        if sec["gt_score"] is not None:
+            _strip.append(stat(T("c_gt"), e(f"{sec['gt_score']:.0f}/100")))
+        if _strip:
+            parts.append(f"<div class='stats strip'>{''.join(_strip)}</div>")
+    parts.append(f"<ul>{''.join(_sec_items)}</ul>")
+    parts.append("</section>")
 
-    parts.append(f"<h2>{e(T('h_peers'))}</h2>")
+    # ---- Peer comparison card ----
+    parts.append(f"<section class='card acc-peers'><div class='card-h'><h2>{e(T('h_peers'))}</h2></div>")
     if m["peers"]["items"]:
         cat_slug = m["peers"].get("category_id") or ""
         parts.append(f"<p>{T('peers_category_html', url=e(f'https://www.coingecko.com/en/categories/{cat_slug}'), cat=e(m['peers']['category'] or ''))}</p>")
@@ -1328,8 +1671,10 @@ def render_html(m: dict) -> str:
             parts.append(f"<p>{e(stacks)}</p>")
     else:
         parts.append(f"<p>{e(T('peers_none'))}</p>")
+    parts.append("</section>")
 
-    parts.append(f"<h2>{e(T('h_sources'))}</h2><ul>")
+    # ---- Sources & method card ----
+    parts.append(f"<section class='card sources-card'><div class='card-h'><h2>{e(T('h_sources'))}</h2></div><ul>")
     if m["coin_id"]:
         parts.append(f"<li>{T('src_market_html', coin=e(m['coin_id']))}</li>")
     else:
@@ -1340,4 +1685,5 @@ def render_html(m: dict) -> str:
     parts.append(f"<li>{e(T('src_generated', ts=m['generated_at'], attr=T('attribution')))}</li>")
     parts.append("</ul>")
     parts.append(f"<p><em>{e(T('disclaimer'))}</em></p>")
+    parts.append("</section>")
     return "\n".join(parts)

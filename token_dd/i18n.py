@@ -21,16 +21,30 @@ STRINGS = {
         # Header
         "risk_rating": "Risk rating",
         "memo_title": "Due-Diligence Memo: {name} ({symbol})",
-        "trust": "Trust",
+        "trust": "Key signals",
         "trust_mint_revoked": "Mint ✓ revoked",
         "trust_mint_live": "Mint ✗ live",
         "trust_freeze_revoked": "Freeze ✓ revoked",
         "trust_freeze_live": "Freeze ✗ live",
         "trust_lp": "LP locked {pct:.0f}%",
         "trust_top10": "Top 10 {pct:.1f}%",
+        # Trust-bar meters: one-word judgements whose thresholds and
+        # colours follow the verdict tiles (LP Pass >= 50, Warn >= 10;
+        # Top 10 Fail >= 50, Warn >= 35). No new judgement.
+        "trust_revoked": "Revoked",
+        "trust_live": "Live",
+        "trust_na": "n/a",
+        "trust_j_lp_ok": "adequate",
+        "trust_j_lp_low": "low",
+        "trust_j_lp_vlow": "very low",
+        "trust_j_top_ok": "not high",
+        "trust_j_top_high": "high",
+        "trust_j_top_vhigh": "very high",
+        "trust_target": "target {pct:.0f}%",
+        "trust_watch": "watch {pct:.0f}%",
         # Section headings
         "h_verdict": "Verdict",
-        "h_plain": "In plain words",
+        "h_plain": "Overall assessment",
         "h_price": "1. Price & market",
         "h_liquidity": "2. Liquidity",
         "h_holders": "3. Holders",
@@ -64,6 +78,10 @@ STRINGS = {
         "m_chg7": "7d change",
         "m_chg30": "30d change",
         "m_range": "30d range",
+        # Stat-strip labels (card headers)
+        "stat_total_reserve": "Total reserve",
+        "stat_top_pool": "Deepest pool",
+        "stat_holders": "Total holders",
         "m_circ": "Circulating supply",
         "m_total": "Total supply",
         "m_max": "Max supply",
@@ -260,39 +278,116 @@ STRINGS = {
         "rug_na": ("not applicable — LP lock does not apply to the native "
                    "mint"),
         "rug_failed": "check failed ({exc})",
-        # ---- Plain words (no jargon, everyday analogies) ----
-        "plain_both_revoked": ("The two big safety switches are both off: "
-                               "nobody can print new coins, and nobody can "
-                               "freeze your coins."),
-        "plain_mint_live": ("The money printer is still on — the issuer can "
-                            "print new coins whenever they want, which would "
-                            "water down the coins you hold."),
-        "plain_freeze_live": ("There is a freeze switch — the issuer can lock "
-                              "holder accounts so their coins can't move."),
-        "plain_rpc_fail": ("The onchain check couldn't run this time, so some "
-                           "checks above are missing."),
-        "plain_honeypot": ("This looks like a trap: you can buy the coin, "
-                           "but you can't sell it."),
-        "plain_top10_half": ("The 10 biggest wallets hold {pct:.1f}% of all "
-                             "coins — if a few of them sell at once, the price "
-                             "can crash."),
-        "plain_top10_high": ("The 10 biggest wallets hold {pct:.1f}% of the "
-                             "coins — that's a lot in a few hands, and if "
-                             "they sell, the price drops fast."),
-        "plain_lp_low": ("Only {pct:.1f}% of the trading pool's money is "
-                         "locked — the rest could in theory be pulled out, "
-                         "which would make the coin hard to sell."),
-        "plain_thin": ("The biggest trading pool only holds {usd} — even a "
-                       "small sale moves the price a lot."),
-        "plain_decline": ("The price has fallen {pct:.1f}% over the last 30 "
-                          "days — sellers have been in charge lately."),
-        "plain_clean": ("None of these checks found the usual scam setups. "
-                        "That doesn't mean the price can't fall — it just "
-                        "means the common traps aren't here."),
-        "plain_market_only": ("This coin doesn't run on Solana, so the onchain "
-                              "safety checks don't apply. What follows is only "
-                              "about its price, how it has been moving, and "
-                              "how it compares with similar coins."),
+        # ---- Overall assessment: one bottom line, a five-item checklist,
+        # one line on the recent price. Analyst-summary tone — professional
+        # but clear: complete sentences, neutral wording, steady voice.
+        # Each item names the check, gives this token's number, then says
+        # what it means. No mechanism, no hype, no advice. ----
+        "plain_conc_low": ("Overall, the checks found no common traps, "
+                           "so the overall risk looks low. That is only the "
+                           "safety check, though — it does not mean the price "
+                           "will rise."),
+        "plain_conc_medium": ("Overall, this does not look like a scam, "
+                              "but the risk is at a medium level, and the "
+                              "price could move considerably."),
+        "plain_conc_high": ("Overall, the checks turned up some serious "
+                            "problems, so the risk is high. The items below "
+                            "are worth reading one by one."),
+        "plain_conc_market": ("Overall, nothing in the market data looks "
+                              "out of place, so the risk looks relatively "
+                              "low."),
+        "plain_scope": ("These five checks are all onchain safety checks. "
+                        "This coin does not run on Solana, so they do not "
+                        "apply here. What follows covers only its price "
+                        "movement and comparison with similar coins."),
+        # Checklist item 1: mint authority
+        "plain_ck_mint_revoked": ("Mint authority: revoked. The issuer "
+                                  "cannot mint new tokens, so existing "
+                                  "holders' shares cannot be diluted."),
+        "plain_ck_mint_live": ("Mint authority: still held by the issuer, "
+                               "which can keep minting new tokens; the more "
+                               "it mints, the smaller existing holders' "
+                               "shares become."),
+        "plain_ck_mint_nodata": ("Mint authority: the relevant data could "
+                                 "not be read from the chain this time, so "
+                                 "this check did not complete."),
+        # Checklist item 2: freeze authority
+        "plain_ck_freeze_revoked": ("Freeze authority: revoked. The issuer "
+                                    "cannot freeze holder accounts, so assets "
+                                    "cannot be locked."),
+        "plain_ck_freeze_live": ("Freeze authority: still held by the issuer, "
+                               "which can freeze holder accounts and leave "
+                               "assets untransferable."),
+        "plain_ck_freeze_nodata": ("Freeze authority: the relevant data "
+                                   "could not be read from the chain this "
+                                   "time, so this check did not complete."),
+        # Checklist item 3: liquidity (deepest pool + locked share)
+        "plain_pool_deep": "The deepest pool holds {usd}.",
+        "plain_pool_thin": ("The deepest pool holds only {usd}; with a "
+                            "shallow pool, even a modest sale can move the "
+                            "price noticeably."),
+        "plain_pool_none": "No trading pools were found.",
+        "plain_lock_high": ("Of the pool's funds, {pct:.1f}% is locked. "
+                            "A lock ratio around 80% is generally "
+                            "considered sound, and this token meets that "
+                            "standard."),
+        "plain_lock_mid": ("Of the pool's funds, {pct:.1f}% is locked — "
+                           "more than half, but still some way from the "
+                           "roughly 80% generally considered sound."),
+        "plain_lock_low": ("Of the pool's funds, only {pct:.1f}% is "
+                           "locked. A lock ratio around 80% is generally "
+                           "considered sound, and the current level still "
+                           "falls well short. If the pool's funds were "
+                           "withdrawn, selling would become more "
+                           "difficult."),
+        "plain_lock_na": ("The locked share could not be checked this "
+                          "time, so it is unclear how much of the pool's "
+                          "funds is locked."),
+        "plain_lock_native": ("This is Solana's native token, so the "
+                              "locked-share check does not apply to it."),
+        # Checklist item 4: top-10 holders (30% is the worth-watching line)
+        "plain_ck_top10_high": ("Holder concentration: the 10 largest "
+                                "wallets together hold {pct:.1f}% of the "
+                                "supply. As a rule, a top-10 share above 30% "
+                                "calls for attention to concentration risk, "
+                                "and this token is well past that level; "
+                                "large sales could move the price "
+                                "considerably."),
+        "plain_ck_top10_mid": ("Holder concentration: the 10 largest "
+                               "wallets together hold {pct:.1f}% of the "
+                               "supply, already past the 30% level, so "
+                               "concentration is on the high side; large "
+                               "sales could move the price considerably."),
+        "plain_ck_top10_low": ("Holder concentration: the 10 largest "
+                               "wallets together hold {pct:.1f}% of the "
+                               "supply — under 30%, so concentration is "
+                               "not high."),
+        "plain_ck_top10_na": ("Holder concentration: no holder data is "
+                              "available, so this item cannot be judged."),
+        "plain_top10_native": ("(That figure is for Wrapped SOL, not for "
+                               "all SOL in circulation.)"),
+        # Checklist item 5: can you sell (honeypot)
+        "plain_ck_hp_ok": ("Sell restrictions: no trap preventing sales "
+                           "was found; trading can proceed normally."),
+        "plain_ck_hp_flag": ("Sell restrictions: a trap was found — coins "
+                             "bought here may not be sellable."),
+        "plain_ck_hp_na": ("Sell restrictions: no clear result on this "
+                           "check, so this item cannot be judged."),
+        # Recent trend: 30-day and 24-hour moves, plus the peer median
+        "plain_trend_label": "Recent trend: ",
+        "plain_trend30": "over the past 30 days the price has {v} about {pct:.1f}%.",
+        "plain_trend24": "Over the past 24 hours it has {v} about {pct:.1f}%.",
+        "plain_fell": "fallen",
+        "plain_rose": "risen",
+        "plain_peer_same": ("Over the same period, the median 24-hour move "
+                            "of its peers was {median}, so this token is "
+                            "roughly in line with its peers."),
+        "plain_peer_better": ("Over the same period, the median 24-hour move "
+                             "of its peers was {median}; this token "
+                             "performed better than its peers."),
+        "plain_peer_worse": ("Over the same period, the median 24-hour move "
+                            "of its peers was {median}; this token "
+                            "performed worse than its peers."),
         # Plain one-liners for verdict tiles
         "p_mint_pass": "The money printer is off — no new coins can be printed.",
         "p_mint_fail": "The money printer is on — the issuer can print more coins at will.",
@@ -300,26 +395,26 @@ STRINGS = {
         "p_mint_na": "The check couldn't run — the network didn't answer.",
         "p_freeze_pass": "Nobody can freeze your coins.",
         "p_freeze_fail": "The issuer can freeze holder accounts.",
-        "p_lp_pass": "Most of the pool's money is locked in — it can't be quietly pulled out.",
+        "p_lp_pass": "Most of the pool's money is locked, so it cannot be withdrawn.",
         "p_lp_warn": "Only some of the pool money is locked — part of it could be pulled out.",
         "p_lp_fail": "Almost none of the pool money is locked — it could be pulled out at any time.",
         "p_lp_na": "No report yet — we don't know how much pool money is locked.",
         "p_top10_pass": "Ownership is spread out — no small group controls the price.",
-        "p_top10_warn": "A few big wallets hold a big chunk — if they sell, the price drops fast.",
-        "p_top10_fail": "A few big wallets hold most of the coins — they can move the price a lot.",
+        "p_top10_warn": "A few big wallets hold a large share — if they sell, the price can fall noticeably.",
+        "p_top10_fail": "A few big wallets hold most of the coins — their trades can move the price substantially.",
         "p_top10_na": "No holder data available.",
         "p_hp_pass": "No trap found — you can sell what you buy.",
-        "p_hp_fail": "Trap: you can buy this coin, but you can't sell it.",
+        "p_hp_fail": "This coin can be bought but not sold.",
         "p_liq_pass": "There's plenty of money in the trading pools — buying and selling is easy.",
-        "p_liq_warn": "The trading pools are shallow — even a modest sale moves the price.",
-        "p_liq_fail": "No pools found — this token may be hard to sell at all.",
+        "p_liq_warn": "The trading pools are shallow — even a modest sale can move the price noticeably.",
+        "p_liq_fail": "No pools found — selling this token may be difficult.",
         "p_gt_pass": "An independent score rates this token as normal.",
         "p_gt_warn": "An independent score rates this token poorly.",
         "p_gt_na": "No score available.",
-        "p_turnover": "Almost nobody is trading this token — it may be hard to sell quickly.",
-        "p_decline": "The price has dropped a lot in the last month.",
-        "p_dev": "The people who made this token still hold a big chunk of it.",
-        "p_top1": "One single wallet holds a big chunk of the supply.",
+        "p_turnover": "Very little trading is happening — selling quickly may be difficult.",
+        "p_decline": "The price has fallen noticeably over the last 30 days.",
+        "p_dev": "The people who made this token still hold a large share of it.",
+        "p_top1": "One single wallet holds a large share of the supply.",
         "p_rpc_fail": "The check couldn't run — the network didn't answer.",
         "p_mint_notfound": "This token's account couldn't be found on Solana.",
         "p_copycat": "This token copies the name of a better-known one.",
@@ -355,16 +450,30 @@ STRINGS = {
         # Header
         "risk_rating": "风险评级",
         "memo_title": "尽调简报：{name}（{symbol}）",
-        "trust": "信任条",
+        "trust": "关键信号",
         "trust_mint_revoked": "增发 ✓ 已撤销",
         "trust_mint_live": "增发 ✗ 仍有效",
         "trust_freeze_revoked": "冻结 ✓ 已撤销",
         "trust_freeze_live": "冻结 ✗ 仍有效",
         "trust_lp": "流动性锁定 {pct:.0f}%",
         "trust_top10": "前十 {pct:.1f}%",
+        # 信任条 meter 的一词判断：阈值与颜色沿用结论瓷砖
+        #（流动性锁定 Pass >= 50、Warn >= 10；前十 Fail >= 50、Warn >= 35），
+        # 不新造判断。
+        "trust_revoked": "已撤销",
+        "trust_live": "仍有效",
+        "trust_na": "不适用",
+        "trust_j_lp_ok": "达标",
+        "trust_j_lp_low": "偏低",
+        "trust_j_lp_vlow": "过低",
+        "trust_j_top_ok": "不高",
+        "trust_j_top_high": "偏高",
+        "trust_j_top_vhigh": "过高",
+        "trust_target": "目标 {pct:.0f}%",
+        "trust_watch": "警戒 {pct:.0f}%",
         # Section headings
         "h_verdict": "结论",
-        "h_plain": "大白话解读",
+        "h_plain": "总体评价",
         "h_price": "1. 价格与市值",
         "h_liquidity": "2. 流动性",
         "h_holders": "3. 持有人",
@@ -398,6 +507,10 @@ STRINGS = {
         "m_chg7": "7 天涨跌",
         "m_chg30": "30 天涨跌",
         "m_range": "30 天价格区间",
+        # Stat-strip labels (card headers)
+        "stat_total_reserve": "总储备",
+        "stat_top_pool": "最深池子",
+        "stat_holders": "持有人总数",
         "m_circ": "流通量",
         "m_total": "总量",
         "m_max": "最大供应量",
@@ -546,19 +659,48 @@ STRINGS = {
         "disclaimer": "本简报仅为研究参考，不是投资建议。数字每分钟都在变，请打开链接的 CoinGecko 页面核对。",
         "rug_na": "不适用——流动性锁定不适用于原生 Mint",
         "rug_failed": "检查失败（{exc}）",
-        # ---- Plain words ----
-        "plain_both_revoked": "两个最关键的安全开关都关了：没人能多印币，也没人能冻结你的币。",
-        "plain_mint_live": "印钞机还开着——项目方随时能多印币，你手里的币会被印贬值。",
-        "plain_freeze_live": "有个冻结开关——项目方能锁住持有人的账户，让币转不出去。",
-        "plain_rpc_fail": "这次没能从链上读到数据，所以上面有些检查没跑成。",
-        "plain_honeypot": "这是个陷阱：币能买进来，但卖不出去。",
-        "plain_top10_half": "10 个大户攥着 {pct:.1f}% 的币，他们几个人一卖，价格就会跳水。",
-        "plain_top10_high": "10 个大户攥着 {pct:.1f}% 的币，筹码很集中，他们卖出时价格会跌得很快。",
-        "plain_lp_low": "买卖池子里只有 {pct:.1f}% 的钱是锁死的，剩下的理论上能被抽走，抽走后币就很难卖掉了。",
-        "plain_thin": "最大的买卖池子里只有 {usd}，卖一点点就能把价格砸动。",
-        "plain_decline": "过去 30 天价格跌了 {pct:.1f}%，最近一直在跌。",
-        "plain_clean": "这些检查里没发现常见的骗局套路。这不代表价格不会跌，只是说常见的陷阱不在这里。",
-        "plain_market_only": "这不是 Solana 上的币，所以链上那些安全检查用不上。下面说的只是它的价格走势和跟同类币的对比。",
+        # ---- 总体评价：分析师摘要口径——专业但清晰，句子完整、用词中性、语气平稳。每项先给检查名与数字，再给一句后果。不讲机制，不煽情，不给建议。 ----
+        "plain_conc_low": "总体来看，各项检查未发现常见陷阱，整体风险相对较低。但这只是安全检查的结果，并不代表价格一定会上涨。",
+        "plain_conc_medium": "总体来看，该代币并非骗局，但风险处于中等水平，价格波动可能较大。",
+        "plain_conc_high": "总体来看，检查发现了较为严重的问题，整体风险较高，以下几项建议逐条查看。",
+        "plain_conc_market": "总体来看，市场数据未发现明显异常，整体风险相对较低。",
+        "plain_scope": "上述五项检查均为链上安全检查，该代币不在 Solana 上运行，因此不适用。以下内容仅涉及价格走势及与同类代币的对比。",
+        # 清单第 1 项：增发权限
+        "plain_ck_mint_revoked": "增发权限：已撤销，发行方无法增发代币，现有持有人的份额不会被稀释。",
+        "plain_ck_mint_live": "增发权限：仍由发行方持有，发行方可继续增发代币；增发越多，现有持有人所占份额越小。",
+        "plain_ck_mint_nodata": "增发权限：本次未能从链上读取相关数据，该项检查未完成。",
+        # 清单第 2 项：冻结权限
+        "plain_ck_freeze_revoked": "冻结权限：已撤销，发行方无法冻结持有人账户，资产不会被锁定。",
+        "plain_ck_freeze_live": "冻结权限：仍由发行方持有，发行方可冻结持有人账户，使资产无法转出。",
+        "plain_ck_freeze_nodata": "冻结权限：本次未能从链上读取相关数据，该项检查未完成。",
+        # 清单第 3 项：流动性（最深池子 + 锁定比例）
+        "plain_pool_deep": "最深资金池规模为 {usd}，",
+        "plain_pool_thin": "最深资金池规模仅为 {usd}，资金池较浅，一笔规模不大的卖单也可能引起价格明显波动。",
+        "plain_pool_none": "未找到交易资金池。",
+        "plain_lock_high": "其中锁定比例为 {pct:.1f}%。一般认为锁定比例达到 80% 左右较为稳妥，当前水平已达到这一标准。",
+        "plain_lock_mid": "其中锁定比例为 {pct:.1f}%，已超过一半，但距离 80% 左右的稳妥水平仍有一定差距。",
+        "plain_lock_low": "其中锁定比例为 {pct:.1f}%。一般认为锁定比例达到 80% 左右较为稳妥，当前水平仍有较大差距；若池内资金被撤出，卖出难度将上升。",
+        "plain_lock_na": "本次未能查到锁定比例，无法确认池内资金的锁定情况。",
+        "plain_lock_native": "该代币为 Solana 原生代币，流动性锁定这一项不适用。",
+        # 清单第 4 项：前十持有人（30% 是值得小心的线）
+        "plain_ck_top10_high": "持有人集中度：前十个钱包合计持有 {pct:.1f}% 的供应量。通常前十占比超过 30% 即需关注集中度风险，该代币已明显超过这一水平；大额卖出可能对价格造成明显影响。",
+        "plain_ck_top10_mid": "持有人集中度：前十个钱包合计持有 {pct:.1f}% 的供应量，已超过 30% 这一水平，集中度偏高；大额卖出可能对价格造成明显影响。",
+        "plain_ck_top10_low": "持有人集中度：前十个钱包合计持有 {pct:.1f}% 的供应量，未达到 30%，集中度不高。",
+        "plain_ck_top10_na": "持有人集中度：暂无持有人数据，该项无法判断。",
+        "plain_top10_native": "（该数字针对 wSOL，而非 SOL 全部供应量。）",
+        # 清单第 5 项：卖出限制（蜜罐）
+        "plain_ck_hp_ok": "卖出限制：未发现无法卖出的陷阱，交易可正常进行。",
+        "plain_ck_hp_flag": "卖出限制：存在无法卖出的陷阱，买入后可能无法卖出。",
+        "plain_ck_hp_na": "卖出限制：未获得明确结果，该项无法判断。",
+        # 最近走势：30 天与 24 小时涨跌，及同类中位数
+        "plain_trend_label": "最近走势：",
+        "plain_trend30": "过去 30 天价格{v}约 {pct:.1f}%。",
+        "plain_trend24": "过去 24 小时{v}约 {pct:.1f}%。",
+        "plain_fell": "下跌",
+        "plain_rose": "上涨",
+        "plain_peer_same": "同期同类代币 24 小时涨跌幅中位数为 {median}，该代币表现与同类基本一致。",
+        "plain_peer_better": "同期同类代币 24 小时涨跌幅中位数为 {median}，该代币表现强于同类。",
+        "plain_peer_worse": "同期同类代币 24 小时涨跌幅中位数为 {median}，该代币表现弱于同类。",
         # Plain one-liners for verdict tiles
         "p_mint_pass": "印钞机已经关了——没人能多印币。",
         "p_mint_fail": "印钞机还开着——项目方能随时多印币。",
@@ -566,26 +708,26 @@ STRINGS = {
         "p_mint_na": "检查没跑成——网络没有回应。",
         "p_freeze_pass": "没人能冻结你的币。",
         "p_freeze_fail": "项目方能冻结持有人的账户。",
-        "p_lp_pass": "池子里大部分钱都锁死了，悄悄抽不走。",
-        "p_lp_warn": "池子里只有一部分钱锁死了，剩下的能被抽走。",
-        "p_lp_fail": "池子里的钱几乎都没锁，随时可能被抽走。",
+        "p_lp_pass": "池子里大部分钱都被锁定了，不能随意撤出。",
+        "p_lp_warn": "池子里只有一部分钱被锁定，其余部分可以被撤出。",
+        "p_lp_fail": "池子里的钱几乎都没有锁定，有可能随时被撤出。",
         "p_lp_na": "暂无报告——不知道池子里锁了多少钱。",
         "p_top10_pass": "币分得很散——没有小团体能控制价格。",
-        "p_top10_warn": "几个大户拿着很大一块，他们一卖价格就跌得快。",
-        "p_top10_fail": "几个大户拿着大部分币，他们能把价格砸动很大。",
+        "p_top10_warn": "几个大钱包持有很大一部分币，他们卖出时价格可能明显下跌。",
+        "p_top10_fail": "几个大钱包持有大部分币，他们的买卖可能让价格出现比较大的波动。",
         "p_top10_na": "没有持有人数据。",
         "p_hp_pass": "没发现陷阱——买了就能卖。",
-        "p_hp_fail": "陷阱：这个币能买不能卖。",
+        "p_hp_fail": "这个币买入后可能无法卖出。",
         "p_liq_pass": "买卖池子里钱很足，买进卖出都容易。",
-        "p_liq_warn": "买卖池子很浅，卖一点点价格就动。",
-        "p_liq_fail": "找不到买卖池子——这个币可能很难卖掉。",
+        "p_liq_warn": "买卖池子比较浅，一笔不大的卖单也可能让价格出现明显波动。",
+        "p_liq_fail": "找不到买卖池子——这个币卖出会比较困难。",
         "p_gt_pass": "第三方评分认为这个币正常。",
         "p_gt_warn": "第三方评分认为这个币不太好。",
         "p_gt_na": "没有评分。",
-        "p_turnover": "几乎没人交易这个币——想卖的时候可能卖不掉。",
-        "p_decline": "过去一个月价格跌了很多。",
-        "p_dev": "做这个币的人自己还拿着很大一块。",
-        "p_top1": "一个钱包就拿着很大一块。",
+        "p_turnover": "这个币几乎没人交易——需要卖出时可能不太好卖。",
+        "p_decline": "过去 30 天价格出现了比较明显的下跌。",
+        "p_dev": "做这个币的人自己还持有很大一部分。",
+        "p_top1": "一个钱包就持有很大一部分。",
         "p_rpc_fail": "检查没跑成——网络没有回应。",
         "p_mint_notfound": "在 Solana 上找不到这个代币的账户。",
         "p_copycat": "这个币在模仿一个更有名的币的名字。",

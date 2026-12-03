@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BONK 尽调简报 · 卡片 UI 预览（关键信号条形图）</title>
+<style>
+  /* Design tokens: Swiss Modernism 2.0 (ui-ux-pro-max) + the user's
+     focus blue-green palette — blue #2563EB, green #059669, bg #F8FAFC.
+     Typography is Inter throughout (sans-serif): display headings and
+     key figures use heavy weights (700/800) with tight tracking and
+     tabular numerals instead of a serif face; layout follows
+     Stripe/Apple restraint — a clear size scale, generous whitespace. */
+  :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#64748b;
+          --line:#e2e8f0; --blue:#2563eb; --green:#059669;
+          --red:#dc2626; --amber:#d97706;
+          --acc-price:#2563eb; --acc-liq:#0891b2; --acc-holders:#7c3aed;
+          --acc-sec:#059669; --acc-peers:#64748b; --acc-plain:#4f46e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:920px; margin:0 auto; padding:32px 20px 64px; }
+  header h1 { font-size:clamp(28px,4vw,34px);
+    font-weight:700; letter-spacing:-.02em; margin:0 0 4px; }
+  header p { color:var(--muted); margin:0 0 24px; }
+  form { display:flex; gap:8px; margin-bottom:8px; }
+  input[type=text] { flex:1; padding:12px 14px; font-size:16px;
+    border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { padding:12px 20px; font-size:16px; background:var(--blue);
+    color:#fff; border:0; border-radius:8px; cursor:pointer; }
+  button:hover { background:#1d4ed8; }
+  button:focus-visible, input:focus-visible, select:focus-visible,
+  a:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .hint { color:var(--muted); font-size:13px; margin:0 0 24px; }
+  .hint code { background:#eef2f7; padding:1px 5px; border-radius:4px; }
+  .error { background:#fef2f2; border:1px solid #fecaca; color:#991b1b;
+    padding:12px 14px; border-radius:8px; margin-bottom:24px; }
+  select { padding:12px 10px; font-size:16px;
+    border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .share { display:flex; gap:8px; align-items:center; margin-bottom:16px;
+    background:var(--card); border:1px solid var(--line); border-radius:8px;
+    padding:10px 14px; font-size:13px; color:var(--muted); }
+  .share code { flex:1; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; }
+  .share button { padding:8px 14px; font-size:13px; flex-shrink:0; }
+
+  /* ---- Memo: card system (one card per section) ---- */
+  .memo { }
+  .card { background:var(--card); border:1px solid var(--line);
+    border-top:3px solid #e8edf3;
+    border-radius:14px; padding:26px 28px; margin-bottom:20px;
+    box-shadow:0 1px 2px rgba(15,23,42,.05); }
+  /* Section colour-coding: one muted accent per chapter, all inside
+     the blue-green family; Warn/Pass/Fail chips keep their colours. */
+  .acc-price { border-top-color:var(--acc-price); }
+  .acc-liq { border-top-color:var(--acc-liq); }
+  .acc-holders { border-top-color:var(--acc-holders); }
+  .acc-sec { border-top-color:var(--acc-sec); }
+  .acc-peers { border-top-color:var(--acc-peers); }
+  .acc-plain { border-top-color:var(--acc-plain); }
+  .card-h { display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    margin-bottom:16px; }
+  .card-h h2 { font-size:clamp(19px,2.5vw,22px);
+    font-weight:700; letter-spacing:-.01em; margin:0; }
+  .chip { display:inline-block; font-size:12px; font-weight:700;
+    padding:2px 10px; border-radius:999px; }
+  .chip-pass { background:#dcfce7; color:#166534; }
+  .chip-warn { background:#fef3c7; color:#92400e; }
+  .chip-fail { background:#fee2e2; color:#991b1b; }
+
+  /* Hero card */
+  .hero { border-top:3px solid var(--blue); }
+  .hero-top { display:flex; justify-content:space-between;
+    align-items:flex-start; gap:20px; flex-wrap:wrap; }
+  .hero-id { min-width:0; }
+  .hero-title-row { display:flex; align-items:center; gap:14px; }
+  .hero h1 { font-size:clamp(30px,5vw,44px);
+    font-weight:800; letter-spacing:-.02em; line-height:1.12; margin:0; }
+  .logo, .logo-fallback { width:56px; height:56px; border-radius:50%;
+    flex-shrink:0; }
+  .logo { object-fit:cover; border:1px solid var(--line); background:#fff; }
+  .logo-fallback { display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:26px; font-weight:700; }
+  .hero .meta { color:var(--muted); font-size:13px; margin:0; }
+  .hero-badge { flex-shrink:0; padding-top:4px; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:16px;
+    margin-top:22px; padding-top:20px; border-top:1px solid var(--line); }
+  .stats.strip { grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+  .stat-label { display:block; font-size:12px; color:var(--muted);
+    margin-bottom:6px; letter-spacing:.02em; }
+  .stat-value { display:block;
+    font-size:clamp(28px,4.5vw,40px); font-weight:700; line-height:1.15;
+    font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .stats.strip .stat-value { font-size:clamp(22px,3.5vw,30px); }
+  .stat-value a { color:var(--ink); text-decoration:none; }
+  .stat-value.up { color:var(--green); }
+  .stat-value.down { color:var(--red); }
+  .risk-line { margin:14px 0 0; line-height:1.6; }
+  /* Key signals card: the trust bar as visual meters (label + bar +
+     value + one-word judgement). Colours follow the verdict tiles;
+     threshold lines are dashed with a small caption underneath. */
+  .trust-card { padding:20px 28px; }
+  .trust-card .card-h { margin-bottom:4px; }
+  .trust-card .card-h h2 { font-size:17px; }
+  .meter { margin:14px 0 20px; }
+  .meter:last-child { margin-bottom:6px; }
+  .meter-head { display:flex; align-items:baseline; gap:10px; }
+  .meter-label { font-size:13px; font-weight:600; width:104px;
+    flex-shrink:0; }
+  .meter-val { margin-left:auto; font-size:13px; font-weight:700;
+    font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .meter-judge { font-size:12px; font-weight:700; padding:1px 8px;
+    border-radius:999px; min-width:46px; text-align:center; flex-shrink:0; }
+  .meter-judge.pass { background:#dcfce7; color:#166534; }
+  .meter-judge.warn { background:#fef3c7; color:#92400e; }
+  .meter-judge.fail { background:#fee2e2; color:#991b1b; }
+  .meter-judge.na { background:#e2e8f0; color:#475569; }
+  .meter-track { position:relative; height:10px; margin-top:6px;
+    background:#eef2f7; border-radius:999px; }
+  .meter-fill { height:100%; border-radius:999px; }
+  .meter-fill.pass { background:var(--green); }
+  .meter-fill.warn { background:var(--amber); }
+  .meter-fill.fail { background:var(--red); }
+  .meter-mark { position:absolute; top:-3px; bottom:-3px; width:0;
+    border-left:2px dashed #94a3b8; }
+  .meter-mark span { position:absolute; top:100%; left:0;
+    transform:translateX(-50%); margin-top:2px; font-size:10px;
+    color:var(--muted); white-space:nowrap; }
+
+  /* Memo content inside cards */
+  .memo svg { max-width:100%; height:auto; display:block; }
+  .memo .plain p { margin:0; }
+  .memo .plain p + p { margin-top:8px; }
+  .memo .plain ul { margin:8px 0; padding-left:20px; }
+  .memo .plain li { margin:4px 0; }
+  .memo h3 { font-size:16px; font-weight:700; margin:16px 0 8px; }
+  .memo p { line-height:1.6; }
+  .memo .meta { color:var(--muted); font-size:13px; }
+  .memo table { width:100%; border-collapse:collapse; margin:8px 0 16px;
+    font-size:14px; }
+  .memo th, .memo td { text-align:left; padding:8px 10px;
+    border-bottom:1px solid var(--line); }
+  .memo th { color:var(--muted); font-weight:600; }
+  .memo code { background:#eef2f7; padding:1px 5px; border-radius:4px;
+    font-size:13px; word-break:break-all; }
+  .memo a { color:var(--blue); }
+  .memo ul { line-height:1.7; }
+  .table-wrap { overflow-x:auto; }
+  .sources-card { font-size:14px; }
+  .sources-card ul { color:var(--muted); }
+
+  /* Verdict tiles */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+    gap:10px; margin:8px 0 0; }
+  .tile { border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+    background:#fff; }
+  .tile strong { display:block; font-size:14px; margin-bottom:4px; }
+  .tile .st { display:inline-block; font-size:12px; font-weight:700;
+    padding:1px 8px; border-radius:999px; margin-bottom:6px; }
+  .tile.pass .st { background:#dcfce7; color:#166534; }
+  .tile.warn .st { background:#fef3c7; color:#92400e; }
+  .tile.fail .st { background:#fee2e2; color:#991b1b; }
+  .tile.na .st { background:#e2e8f0; color:#475569; }
+  .tile p { margin:0; font-size:13px; color:var(--muted); line-height:1.5; }
+  .tile p.plain { color:#0f172a; margin-top:6px; }
+  footer { margin-top:28px; color:var(--muted); font-size:13px;
+    text-align:center; }
+
+  @media (max-width:560px) {
+    .wrap { padding:20px 14px 48px; }
+    header h1 { font-size:23px; }
+    form { flex-direction:column; }
+    form button { width:100%; }
+    .card { padding:20px 18px; }
+    .trust-card { padding:18px; }
+    .meter-label { width:88px; }
+    .meter-judge { min-width:40px; }
+    .hero-top { flex-direction:column; }
+    .hero-badge { padding-top:0; }
+    .logo, .logo-fallback { width:44px; height:44px; }
+    .logo-fallback { font-size:20px; }
+    .stats { grid-template-columns:repeat(2,1fr); }
+    .memo table { font-size:13px; }
+    .memo th, .memo td { padding:6px 6px; }
+  }
+
+  .preview-note { max-width:920px; margin:0 auto; padding:20px 20px 0;
+    color:#64748b; font-size:13px; }
+</style>
+</head>
+<body>
+<p class="preview-note">静态预览 — BONK 中文简报（卡片 UI：代币 logo、大字号关键信息、Inter 全套无衬线标题与数字、章节分色、关键信号条形图；数据为生成时的实时快照；链接仍指向 CoinGecko / GeckoTerminal 原页面）</p>
+<div class="wrap">
+  <div class="memo">
+<section class='card hero'>
+<div class='hero-top'>
+<div class='hero-id'><div class='hero-title-row'><img class='logo' src='https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587' alt='' loading='lazy' onerror='this.style.display="none";document.getElementById("logo-fb").style.display="flex";'><span class='logo-fallback' id='logo-fb' style='background:#d97706;display:none'>B</span><h1>尽调简报：Bonk（BONK）</h1></div>
+<p class='meta'>合约地址（Mint）： <code>DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263</code> · 生成时间：2026-12-03 18:31 UTC<br><a href='https://www.coingecko.com/en/coins/bonk'>CoinGecko 页面</a> · <a href='https://www.geckoterminal.com/solana/tokens/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'>代币页</a></p>
+</div>
+<div class='hero-badge'><span style="background:#d97706;color:#fff;padding:8px 18px;border-radius:999px;font-weight:700;font-size:16px">中</span></div>
+</div>
+<div class='stats'>
+<div class='stat'><span class='stat-label'>现价（美元）</span><span class='stat-value '><a href='https://www.coingecko.com/en/coins/bonk'>$0.00000201</a></span></div>
+<div class='stat'><span class='stat-label'>市值</span><span class='stat-value '><a href='https://www.coingecko.com/en/coins/bonk'>$176.57M</a></span></div>
+<div class='stat'><span class='stat-label'>24 小时涨跌</span><span class='stat-value down'>-6.77%</span></div>
+<div class='stat'><span class='stat-label'>30 天涨跌</span><span class='stat-value down'>-28.65%</span></div>
+</div>
+<p class='risk-line'><strong>风险评级：中</strong>——前十持有人掌控流通量的 40.6%。Bonk（BONK）现价 $0.00000201，市值 $176.57M。增发权限与冻结权限均已在链上撤销。30 天涨跌：-28.65%。</p>
+</section>
+<section class='card trust-card'>
+<div class='card-h'><h2>关键信号</h2></div>
+<div class='meter'><div class='meter-head'><span class='meter-label'>增发权限</span><span class='meter-val'>已撤销</span><span class='meter-judge pass'>✓</span></div><div class='meter-track'><div class='meter-fill pass' style='width:100.0%'></div></div></div>
+<div class='meter'><div class='meter-head'><span class='meter-label'>冻结权限</span><span class='meter-val'>已撤销</span><span class='meter-judge pass'>✓</span></div><div class='meter-track'><div class='meter-fill pass' style='width:100.0%'></div></div></div>
+<div class='meter'><div class='meter-head'><span class='meter-label'>流动性锁定</span><span class='meter-val'>22%</span><span class='meter-judge warn'>偏低</span></div><div class='meter-track'><div class='meter-fill warn' style='width:22.2%'></div><div class='meter-mark' style='left:80%'><span>目标 80%</span></div></div></div>
+<div class='meter'><div class='meter-head'><span class='meter-label'>前十持有人</span><span class='meter-val'>40.6%</span><span class='meter-judge warn'>偏高</span></div><div class='meter-track'><div class='meter-fill warn' style='width:40.6%'></div><div class='meter-mark' style='left:30%'><span>警戒 30%</span></div></div></div>
+</section>
+<section class='card acc-plain'><div class='card-h'><h2>总体评价</h2></div>
+<div class='plain'><p>总体来看，该代币并非骗局，但风险处于中等水平，价格波动可能较大。</p><ul><li>增发权限：已撤销，发行方无法增发代币，现有持有人的份额不会被稀释。</li><li>冻结权限：已撤销，发行方无法冻结持有人账户，资产不会被锁定。</li><li>流动性：最深资金池规模为 $187.30K，其中锁定比例为 22.2%。一般认为锁定比例达到 80% 左右较为稳妥，当前水平仍有较大差距；若池内资金被撤出，卖出难度将上升。</li><li>持有人集中度：前十个钱包合计持有 40.6% 的供应量，已超过 30% 这一水平，集中度偏高；大额卖出可能对价格造成明显影响。</li><li>卖出限制：未发现无法卖出的陷阱，交易可正常进行。</li></ul><p>最近走势：过去 30 天价格下跌约 28.6%。过去 24 小时下跌约 6.8%。同期同类代币 24 小时涨跌幅中位数为 -5.49%，该代币表现与同类基本一致。</p></div>
+</section>
+<section class='card'><div class='card-h'><h2>结论</h2></div>
+<div class='tiles'>
+<div class='tile pass'><strong>增发权限</strong><span class='st'>通过</span><p>链上已撤销</p><p class='plain'>印钞机已经关了——没人能多印币。</p></div>
+<div class='tile pass'><strong>冻结权限</strong><span class='st'>通过</span><p>链上已撤销</p><p class='plain'>没人能冻结你的币。</p></div>
+<div class='tile warn'><strong>流动性锁定</strong><span class='st'>警告</span><p>仅 22.2% 的流动性被锁定（RugCheck）</p><p class='plain'>池子里只有一部分钱被锁定，其余部分可以被撤出。</p></div>
+<div class='tile warn'><strong>前十持有人</strong><span class='st'>警告</span><p>占流通量 40.6%（共 1,021,241 个持有人）</p><p class='plain'>几个大钱包持有很大一部分币，他们卖出时价格可能明显下跌。</p></div>
+<div class='tile pass'><strong>蜜罐</strong><span class='st'>通过</span><p>未被标记</p><p class='plain'>没发现陷阱——买了就能卖。</p></div>
+<div class='tile pass'><strong>流动性</strong><span class='st'>通过</span><p>最深池子 $187.30K</p><p class='plain'>买卖池子里钱很足，买进卖出都容易。</p></div>
+<div class='tile pass'><strong>GT 评分</strong><span class='st'>通过</span><p>GT 评分 62/100</p><p class='plain'>第三方评分认为这个币正常。</p></div>
+</div>
+</section>
+<section class='card acc-price'><div class='card-h'><h2>1. 价格与市值</h2></div>
+<div class='stats strip'><div class='stat'><span class='stat-label'>24 小时成交额</span><span class='stat-value '>$32.09M</span></div><div class='stat'><span class='stat-label'>30 天价格区间</span><span class='stat-value '>$0.0000019758 – $0.0000031389</span></div></div>
+<h3>30 天价格走势</h3><svg width="100%" height="80" viewBox="0 0 520 80" xmlns="http://www.w3.org/2000/svg"><polyline points="5.0,22.0 13.5,11.3 22.0,8.0 30.5,9.8 39.0,21.5 47.5,18.5 56.0,17.6 64.5,21.5 73.0,22.7 81.5,24.5 90.0,23.5 98.5,29.7 107.0,21.3 115.5,21.2 124.0,23.0 132.5,22.7 141.0,21.4 149.5,31.6 158.0,31.1 166.5,31.2 175.0,27.5 183.5,34.6 192.0,47.0 200.5,50.4 209.0,50.7 217.5,53.2 226.0,52.1 234.5,49.3 243.0,52.0 251.5,49.6 260.0,51.1 268.5,49.5 277.0,52.0 285.5,57.0 294.0,67.7 302.5,70.2 311.0,70.0 319.5,71.1 328.0,68.3 336.5,64.9 345.0,60.8 353.5,57.5 362.0,64.7 370.5,66.4 379.0,65.3 387.5,61.6 396.0,59.4 404.5,60.6 413.0,62.5 421.5,65.4 430.0,67.6 438.5,68.9 447.0,65.5 455.5,66.8 464.0,67.2 472.5,61.0 481.0,60.7 489.5,63.1 498.0,63.1 506.5,68.0 515.0,72.0" fill="none" stroke="#dc2626" stroke-width="2"/></svg>
+<div class='table-wrap'><table><tr><th>指标</th><th>数值</th></tr><tr><td>现价（美元）</td><td><a href='https://www.coingecko.com/en/coins/bonk'>$0.00000201</a></td></tr><tr><td>市值</td><td><a href='https://www.coingecko.com/en/coins/bonk'>$176.57M</a></td></tr><tr><td>完全稀释估值</td><td>$176.57M</td></tr><tr><td>24 小时成交额</td><td>$32.09M</td></tr><tr><td>24 小时涨跌</td><td>-6.77%</td></tr><tr><td>7 天涨跌</td><td>-9.04%</td></tr><tr><td>30 天涨跌</td><td>-28.65%</td></tr><tr><td>30 天价格区间</td><td>$0.0000019758 – $0.0000031389</td></tr><tr><td>流通量</td><td>87,994,263,801,965</td></tr><tr><td>总量</td><td>87,994,263,801,965</td></tr><tr><td>最大供应量</td><td>87,995,282,867,001</td></tr></table></div>
+</section>
+<section class='card acc-liq'><div class='card-h'><h2>2. 流动性</h2><span class='chip chip-warn'>警告</span></div>
+<div class='stats strip'><div class='stat'><span class='stat-label'>总储备</span><span class='stat-value '>$547.02K</span></div><div class='stat'><span class='stat-label'>最深池子</span><span class='stat-value '>$187.30K</span></div></div>
+<div class='table-wrap'><table><tr><th>池子</th><th>储备金（美元）</th><th>24 小时成交额</th></tr><tr><td><a href='https://www.geckoterminal.com/solana/pools/31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777'>Bonk / USDC</a></td><td>$187.30K</td><td>$507.11K</td></tr><tr><td><a href='https://www.geckoterminal.com/solana/pools/5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9'>Bonk / SOL</a></td><td>$199.93K</td><td>$350.41K</td></tr><tr><td><a href='https://www.geckoterminal.com/solana/pools/5Dp922oSaj9rdLHTxZzq1B7QV7KmwY7U7K1JNCRhc45J'>Bonk / USDC</a></td><td>$62.69K</td><td>$35.21K</td></tr><tr><td><a href='https://www.geckoterminal.com/solana/pools/AtcGozT6i1GR3wJAjVwRwmt7qbHqZrBUqKs2DcMAKoVe'>Bonk / SOL</a></td><td>$45.75K</td><td>$17.69K</td></tr><tr><td><a href='https://www.geckoterminal.com/solana/pools/3ne4mWqdYuNiYrYZC9TrA3FcfuFdErghH97vNPbjicr1'>Bonk / SOL</a></td><td>$51.35K</td><td>$8.20K</td></tr></table></div>
+<p>前 5 大池子共持有 <strong>$547.02K</strong> 储备金。</p>
+<p>粗略估算：在最深池子卖出 $10,000，大约会让价格波动 <strong>5.07%</strong>。</p>
+</section>
+<section class='card acc-holders'><div class='card-h'><h2>3. 持有人</h2><span class='chip chip-warn'>警告</span></div>
+<div class='stats strip'><div class='stat'><span class='stat-label'>持有人总数</span><span class='stat-value '>1,021,241</span></div><div class='stat'><span class='stat-label'>前十持有人</span><span class='stat-value '>40.6%</span></div></div>
+<p>持有人总数：<strong>1,021,241</strong> (<a href='https://www.geckoterminal.com/solana/tokens/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'>代币页</a>)</p>
+<p>前十持有人：占流通量 <strong>40.6%</strong>。</p>
+<div class='table-wrap'><table><tr><th>排名</th><th>持有人</th><th>占比</th><th>价值（美元）</th></tr><tr><td>1</td><td><code>51yZyD...bmQU5j</code></td><td>10.40%</td><td>$18.40M</td></tr><tr><td>2</td><td><code>9WzDXw...YtAWWM</code></td><td>9.49%</td><td>$16.79M</td></tr><tr><td>3</td><td><code>5Lncei...iXYzA7</code></td><td>4.84%</td><td>$8.57M</td></tr><tr><td>4</td><td><code>8Mm46C...zrMZQH</code></td><td>2.94%</td><td>$5.21M</td></tr><tr><td>5</td><td><code>3B7XAQ...hhei9z</code></td><td>2.93%</td><td>$5.19M</td></tr></table></div>
+<p>光看集中度无法判断大户钱包是锁定、归属期还是团队钱包——下结论前请先去 Solscan 上查这些地址。</p>
+</section>
+<section class='card acc-sec'><div class='card-h'><h2>4. 安全检查</h2><span class='chip chip-pass'>通过</span></div>
+<div class='stats strip'><div class='stat'><span class='stat-label'>流动性锁定</span><span class='stat-value '>22.2%</span></div><div class='stat'><span class='stat-label'>GT 评分</span><span class='stat-value '>62/100</span></div></div>
+<ul><li>增发权限（Solana RPC）：<strong>已撤销</strong></li><li>冻结权限（Solana RPC）：<strong>已撤销</strong></li><li>CoinGecko 链上信息：mint_authority=no，freeze_authority=no</li><li>流动性锁定（RugCheck）：<strong>22.2%</strong>（<a href='https://rugcheck.xyz/tokens/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'>完整报告</a>）</li><li>蜜罐标记：<strong>未知（未被标记）</strong></li><li>GeckoTerminal 评分：<strong>62/100</strong>（已验证）</li><li>开发者持仓：<strong>0.0%</strong></li></ul>
+</section>
+<section class='card acc-peers'><div class='card-h'><h2>5. 同类对比</h2></div>
+<p>类别：<a href='https://www.coingecko.com/en/categories/solana-meme-coins'>Solana Meme</a></p>
+<div class='table-wrap'><table><tr><th>代币</th><th>价格</th><th>市值</th><th>24 小时涨跌</th></tr><tr><td><strong>Bonk (BONK)</strong></td><td>$0.00000201</td><td>$176.57M</td><td>-6.77%</td></tr><tr><td><a href='https://www.coingecko.com/en/coins/pudgy-penguins'>Pudgy Penguins (PENGU)</a></td><td>$0.00398771</td><td>$250.62M</td><td>-10.36%</td></tr><tr><td><a href='https://www.coingecko.com/en/coins/official-trump'>Official Trump (TRUMP)</a></td><td>$0.820880</td><td>$241.18M</td><td>+5.11%</td></tr><tr><td><a href='https://www.coingecko.com/en/coins/dogwifcoin'>dogwifhat (WIF)</a></td><td>$0.131142</td><td>$130.62M</td><td>-5.49%</td></tr></table></div>
+<p>对比结论：$176.57M 的市值是同类中位数（$241.18M）的 0.7 倍；24 小时涨跌 -6.77%，同类中位数是 -5.49%。</p>
+</section>
+<section class='card sources-card'><div class='card-h'><h2>数据来源与方法</h2></div><ul>
+<li>行情数据：CoinGecko <code>/coins/bonk</code>、<code>/coins/bonk/market_chart</code>（30 天）、<code>/coins/markets</code>。</li>
+<li>链上数据：CoinGecko <code>/onchain/networks/solana/tokens/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263</code>、<code>/info</code>、<code>/top_holders</code>、<code>/pools</code>。</li>
+<li>增发权限：直接从 Solana 主网 RPC 读取（<code>getAccountInfo</code>，SPL Token Mint 结构）。</li>
+<li>生成于 2026-12-03 18:31 UTC。数据由 CoinGecko API 提供。</li>
+</ul>
+<p><em>本简报仅为研究参考，不是投资建议。数字每分钟都在变，请打开链接的 CoinGecko 页面核对。</em></p>
+</section>
+  </div>
+</div>
+</body>
+</html>
